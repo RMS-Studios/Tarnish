@@ -8,7 +8,9 @@ use eframe::egui::{
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender};
-use tarnish::Decompiled;
+use std::time::Duration;
+use tarnish::update::{self, Release};
+use tarnish::{build_info, Decompiled};
 
 /// Dev/test hook: open a file, show a function, save a PNG of the window, quit.
 pub struct ShotPlan {
@@ -48,10 +50,55 @@ pub struct App {
     shot: Option<ShotPlan>,
     shot_frames: u32,
     logo: Option<egui::TextureHandle>,
+    /// Newer builds found by the update watcher.
+    update_rx: Option<Receiver<Release>>,
+    /// A newer build to tell the user about (the prompt is open while set).
+    update: Option<Release>,
+}
+
+/// Checks for a newer build right away and then every 5 seconds. It stops
+/// once it finds one (the prompt is showing), so after the user answers it
+/// doesn't ask again until Tarnish is restarted.
+fn watch_updates(ctx: egui::Context, fake: bool) -> Option<Receiver<Release>> {
+    if !fake && (update::disabled() || !build_info::known()) {
+        return None;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("update-check".into())
+        .spawn(move || loop {
+            let found = if fake { Some(fake_release()) } else { update::check(Duration::from_secs(4)) };
+            if let Some(r) = found {
+                let _ = tx.send(r);
+                ctx.request_repaint();
+                return;
+            }
+            std::thread::sleep(Duration::from_secs(5));
+        })
+        .ok()?;
+    Some(rx)
+}
+
+/// For screenshots of the prompt before any real release exists.
+fn fake_release() -> Release {
+    Release {
+        commit: "f00dfacecafe0000000000000000000000000000".into(),
+        short: "f00dfac".into(),
+        commit_time: build_info::commit_time() + 1,
+        date: "2026-12-01".into(),
+        title: "Tarnish f00dfac (2026-12-01)".into(),
+        url: format!("https://github.com/{}/releases/latest", update::REPO),
+    }
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>, open: Option<PathBuf>, ignore_pdb: bool, shot: Option<ShotPlan>) -> Self {
+    pub fn new(
+        cc: &eframe::CreationContext<'_>,
+        open: Option<PathBuf>,
+        ignore_pdb: bool,
+        shot: Option<ShotPlan>,
+        fake_update: bool,
+    ) -> Self {
         style(&cc.egui_ctx);
         let (tx, rx) = worker::spawn(cc.egui_ctx.clone());
         let mut app = App {
@@ -76,6 +123,8 @@ impl App {
             shot,
             shot_frames: 0,
             logo: load_logo(&cc.egui_ctx),
+            update_rx: watch_updates(cc.egui_ctx.clone(), fake_update),
+            update: None,
         };
         if let Some(t) = app.shot.as_ref().and_then(|s| s.tab.as_deref()) {
             app.tab = match t {
@@ -245,6 +294,10 @@ impl App {
             } else {
                 ui.label("Open a binary to start");
             }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(RichText::new(format!("build {}", build_info::short())).small().weak())
+                    .on_hover_text(format!("Tarnish {} built from commit {}", env!("CARGO_PKG_VERSION"), build_info::COMMIT));
+            });
         });
     }
 
@@ -486,6 +539,54 @@ impl App {
         }
     }
 
+    /// The "update available" prompt. Update opens the release page; Ignore
+    /// (or closing the dialog) dismisses it. Either way the watcher has
+    /// already stopped, so it won't ask again until the next launch.
+    fn update_prompt(&mut self, ui: &mut Ui) {
+        if let Some(rx) = &self.update_rx {
+            if let Ok(r) = rx.try_recv() {
+                self.update = Some(r);
+                self.update_rx = None;
+            }
+        }
+        let Some(r) = self.update.clone() else { return };
+        let mut close = false;
+        let resp = egui::Modal::new(egui::Id::unique("update-available")).show(ui.ctx(), |ui| {
+            ui.set_width(420.0);
+            ui.horizontal(|ui| {
+                if let Some(logo) = &self.logo {
+                    ui.add(egui::Image::new((logo.id(), egui::vec2(36.0, 36.0))));
+                }
+                ui.vertical(|ui| {
+                    ui.label(RichText::new("Update available").strong().size(18.0));
+                    ui.label(RichText::new("It's recommended to update.").color(ACCENT));
+                });
+            });
+            ui.add_space(8.0);
+            egui::Grid::new("update-versions").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
+                ui.label("New build");
+                ui.label(RichText::new(format!("{} ({})", r.short, r.date)).monospace().strong());
+                ui.end_row();
+                ui.label("You have");
+                ui.label(RichText::new(build_info::short()).monospace());
+                ui.end_row();
+            });
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                if ui.button(RichText::new("  Update  ").strong()).on_hover_text(&r.url).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(&r.url));
+                    close = true;
+                }
+                if ui.button("Ignore").on_hover_text("Don't ask again until Tarnish is restarted").clicked() {
+                    close = true;
+                }
+            });
+        });
+        if close || resp.should_close() {
+            self.update = None;
+        }
+    }
+
     fn screenshot(&mut self, ui: &mut Ui) {
         let Some(plan) = &self.shot else { return };
         let ready = self.current.is_some_and(|a| self.cache.contains_key(&a)) && self.busy.is_none();
@@ -523,6 +624,7 @@ impl eframe::App for App {
         egui::Panel::right("details").resizable(true).default_size(300.0).show(ui, |ui| self.details(ui));
         egui::CentralPanel::default_margins().show(ui, |ui| self.code(ui));
 
+        self.update_prompt(ui);
         self.screenshot(ui);
     }
 }

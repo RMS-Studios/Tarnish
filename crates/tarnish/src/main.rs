@@ -8,7 +8,11 @@ use tarnish::loader::{self, Image};
 use tarnish::{pdbtypes, sigs, vtables, Session};
 
 #[derive(Parser)]
-#[command(name = "tarnish", version, about = "A Rust-aware decompiler")]
+#[command(
+    name = "tarnish",
+    version = concat!(env!("CARGO_PKG_VERSION"), " (commit ", env!("TARNISH_COMMIT"), ")"),
+    about = "A Rust-aware decompiler"
+)]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
@@ -57,6 +61,9 @@ enum Cmd {
     /// Dump PDB type info for a function's signature (development aid)
     #[command(hide = true)]
     Types { file: PathBuf, function: String },
+    /// Compile the processor specs now instead of on first use (for packaging)
+    #[command(hide = true)]
+    PrepareSpecs,
     /// The engine's processor-spec compiler (used internally on first run)
     #[command(hide = true)]
     CompileSpec {
@@ -74,6 +81,14 @@ enum SigsAction {
 fn main() {
     let cli = Cli::parse();
     loader::IGNORE_PDB.store(cli.no_pdb, std::sync::atomic::Ordering::Relaxed);
+    // Look for a newer build while the command runs (internal commands skip it).
+    let update = (!matches!(cli.cmd, Cmd::CompileSpec { .. } | Cmd::PrepareSpecs)).then(|| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(tarnish::update::check(std::time::Duration::from_secs(3)));
+        });
+        rx
+    });
     let result = match cli.cmd {
         Cmd::Info { file } => info(file),
         Cmd::Funcs { file, filter, all } => funcs(file, filter, all),
@@ -81,8 +96,20 @@ fn main() {
         Cmd::Decompile { file, function, types, raw } => decompile(file, &function, types, raw),
         Cmd::Types { file, function } => dump_types(file, &function),
         Cmd::Traits { file, filter } => traits(file, filter),
+        Cmd::PrepareSpecs => tarnish::specs::ensure_x86().map(|d| println!("{}", d.display())),
         Cmd::CompileSpec { args } => std::process::exit(tarnish_engine::compile_spec(&args)),
     };
+    if let Some(rx) = update {
+        // Don't hold the command up for long on a slow network.
+        if let Ok(Some(r)) = rx.recv_timeout(std::time::Duration::from_millis(1500)) {
+            eprintln!(
+                "\ntarnish: update available: {} (you have {}). It's recommended to update: {}",
+                r.title,
+                tarnish::build_info::short(),
+                r.url
+            );
+        }
+    }
     if let Err(e) = result {
         eprintln!("error: {e:#}");
         std::process::exit(1);

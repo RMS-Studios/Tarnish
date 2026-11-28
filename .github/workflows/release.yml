@@ -1,0 +1,66 @@
+# Every push to main becomes a release titled with its commit, e.g.
+# "Tarnish 0ca9853 (2026-11-28)", tagged build-0ca9853, with the Windows
+# package and build.json attached. The apps' update check reads build.json
+# from the latest release, so publishing here is what tells users to update.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      TARNISH_NO_UPDATE_CHECK: "1"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test -p tarnish -p tarnish-gui
+
+      - name: Package
+        id: pkg
+        shell: pwsh
+        run: ./scripts/package.ps1
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ steps.pkg.outputs.tag }}'
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists; nothing to do."
+            exit 0
+          }
+          $notes = @"
+          Built from commit ${{ github.sha }}.
+
+          Download ``Tarnish-${{ steps.pkg.outputs.short }}-windows-x64.zip``, unzip it anywhere, and run ``Tarnish.cmd`` (or ``tarnish-gui.exe`` / ``tarnish.exe`` directly).
+
+          Changes: https://github.com/${{ github.repository }}/commits/${{ github.sha }}
+          "@
+          gh release create $tag `
+            '${{ steps.pkg.outputs.zip }}' `
+            '${{ steps.pkg.outputs.json }}' `
+            --target '${{ github.sha }}' `
+            --title '${{ steps.pkg.outputs.title }}' `
+            --notes $notes `
+            --latest

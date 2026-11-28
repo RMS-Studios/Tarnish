@@ -1,7 +1,7 @@
 //! Tarnish desktop app.
 //!
 //! `tarnish-gui [file]` opens the window, optionally with a binary loaded.
-//! Test hook: `tarnish-gui --screenshot out.png --open <file> [--select <fn>] [--tab traits] [--no-pdb]`
+//! Test hook: `tarnish-gui --screenshot out.png --open <file> [--select <fn>] [--tab traits] [--no-pdb] [--fake-update]`
 //! renders the window with that function shown, saves a PNG and exits.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -26,6 +26,7 @@ fn main() -> eframe::Result {
     let mut tab = None;
     let mut shot = None;
     let mut ignore_pdb = false;
+    let mut fake_update = false;
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -34,6 +35,7 @@ fn main() -> eframe::Result {
             "--tab" => tab = it.next(),
             "--screenshot" => shot = it.next().map(PathBuf::from),
             "--no-pdb" => ignore_pdb = true,
+            "--fake-update" => fake_update = true,
             _ if !a.starts_with("--") => open = Some(PathBuf::from(a)),
             _ => {}
         }
@@ -45,7 +47,7 @@ fn main() -> eframe::Result {
 
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("Tarnish")
+            .with_title(format!("Tarnish ({})", tarnish::build_info::short()))
             .with_icon(
                 eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon/tarnish-256.png"))
                     .expect("bundled icon is a valid PNG"),
@@ -58,6 +60,6 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Tarnish",
         options,
-        Box::new(move |cc| Ok(Box::new(app::App::new(cc, open, ignore_pdb, plan)))),
+        Box::new(move |cc| Ok(Box::new(app::App::new(cc, open, ignore_pdb, plan, fake_update)))),
     )
 }

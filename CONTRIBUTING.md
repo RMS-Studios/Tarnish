@@ -84,6 +84,18 @@ recovers from a stripped binary even when the PDB is next to it.
 5. For app changes, include a screenshot. `tarnish-gui --screenshot out.png
    --open <file> --select <function>` renders the window and saves it.
 
+## Releases
+
+Releases are automatic: `.github/workflows/release.yml` tests, packages and
+publishes every push to `main` as `Tarnish <short-hash> (<date>)`. The
+packaging is `scripts/package.ps1`; run it yourself to try a package
+(output in `target/dist`). Each release carries a `build.json` that the apps'
+update check reads, so a release is also what tells users to update.
+
+Builds are stamped with their commit by `crates/tarnish/build.rs`
+(`tarnish::build_info`). Set `TARNISH_NO_UPDATE_CHECK=1` while developing if
+the update check gets in your way.
+
 ## Changing the engine
 
 `engine/` is derived from Ghidra's decompiler and is under the Apache

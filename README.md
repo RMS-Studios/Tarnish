@@ -33,6 +33,19 @@ copy (a few minutes the first time) and asks whether you want the desktop app
 or the command line. Skip the question with `Tarnish.cmd gui [file]` or
 `Tarnish.cmd cli <command>`.
 
+## Releases and updates
+
+Every push to `main` is built and published as a release titled with its
+commit, e.g. **Tarnish 0ca9853 (2026-11-28)**, tagged `build-0ca9853`. Download
+the zip, unzip it anywhere, and run `Tarnish.cmd`; no Rust needed.
+
+Every build knows the commit it came from: `tarnish --version`, the app's
+title bar and its status bar all show it. While the app is open it checks
+for a newer build every 5 seconds; when one is out it says so and recommends
+updating. **Update** opens the release page; **Ignore** stops it asking until
+the next time you start Tarnish. The command line prints a one-line notice
+instead. Set `TARNISH_NO_UPDATE_CHECK=1` to turn checks off.
+
 ## Build
 
 ```powershell

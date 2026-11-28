@@ -5,10 +5,20 @@ use anyhow::{bail, Context, Result};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Tarnish's home folder (the workspace root unless TARNISH_HOME says otherwise).
+/// Tarnish's home folder: where `engine/specs` lives and where compiled specs
+/// and learned signatures go.
+///
+/// 1. `TARNISH_HOME`, if set.
+/// 2. The executable's own folder, if it has `engine/specs` (a release package).
+/// 3. The source checkout this binary was built from (development builds).
 pub fn home() -> PathBuf {
     if let Ok(h) = std::env::var("TARNISH_HOME") {
         return PathBuf::from(h);
+    }
+    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
+        if dir.join("engine/specs/x86/x86.ldefs").exists() {
+            return dir;
+        }
     }
     let dev = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     dev.canonicalize().unwrap_or(dev)

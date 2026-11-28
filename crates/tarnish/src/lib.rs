@@ -4,6 +4,7 @@
 //! Most callers only need [`Session`]: open a binary once, then decompile
 //! functions from it as often as they like.
 
+pub mod build_info;
 pub mod disasm;
 pub mod loader;
 pub mod pdbtypes;
@@ -13,6 +14,7 @@ pub mod rusttypes;
 pub mod session;
 pub mod sigs;
 pub mod specs;
+pub mod update;
 pub mod vtables;
 
 pub use session::{Decompiled, FuncEntry, Session};
