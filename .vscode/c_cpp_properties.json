@@ -1,0 +1,25 @@
+{
+  "configurations": [
+    {
+      "name": "Tarnish engine (MSVC)",
+      "includePath": [
+        "${workspaceFolder}/engine/decompiler",
+        "${workspaceFolder}/engine/decompiler/zlib"
+      ],
+      "defines": [
+        "LOCAL_ZLIB",
+        "WINDOWS",
+        "_WINDOWS",
+        "WIN32",
+        "_WIN32",
+        "WIN64",
+        "_WIN64",
+        "_CRT_SECURE_NO_WARNINGS"
+      ],
+      "cStandard": "c11",
+      "cppStandard": "c++17",
+      "intelliSenseMode": "windows-msvc-x64"
+    }
+  ],
+  "version": 4
+}

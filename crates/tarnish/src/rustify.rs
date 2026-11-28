@@ -278,7 +278,7 @@ impl<'a> Lens<'a> {
                         return c[0].to_string();
                     }
                     let m = c["m"].to_string();
-                    if let Some(t) = present.iter().find(|t| t.slots.iter().any(|s| *s == m)) {
+                    if let Some(t) = present.iter().find(|t| t.slots.contains(&m)) {
                         used.push((t.name.clone(), m.clone()));
                     }
                     let rest = c["rest"].trim_start_matches(',').trim();

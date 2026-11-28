@@ -56,6 +56,10 @@ impl SigDb {
         self.entries.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
     /// Adds every named function of a binary that has real names (a PDB or
     /// symbol table). Returns how many new fingerprints were learned.
     pub fn learn(&mut self, img: &Image) -> usize {
@@ -131,7 +135,7 @@ pub fn add(files: &[PathBuf]) -> Result<()> {
 pub fn identify(img: &mut Image) -> Option<(usize, usize)> {
     let commit = img.rustc_commit.clone()?;
     let db = SigDb::load(&commit).ok()?;
-    if db.len() == 0 {
+    if db.is_empty() {
         eprintln!(
             "tarnish: no signatures for rustc {}; `tarnish sigs add <exe-with-pdb>` built by that compiler",
             &commit[..10]

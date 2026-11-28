@@ -1,0 +1,95 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "cargo build",
+      "type": "shell",
+      "command": "cargo build",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$rustc"],
+      "detail": "Builds tarnish and tarnish-gui (debug). First build compiles the C++ engine, ~2-3 min."
+    },
+    {
+      "label": "cargo build --release",
+      "type": "shell",
+      "command": "cargo build --release -p tarnish -p tarnish-gui",
+      "group": "build",
+      "problemMatcher": ["$rustc"],
+      "detail": "Optimized builds of the CLI and the desktop app."
+    },
+    {
+      "label": "cargo test",
+      "type": "shell",
+      "command": "cargo test -p tarnish -p tarnish-gui",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "cargo clippy",
+      "type": "shell",
+      "command": "cargo clippy -p tarnish -p tarnish-gui --all-targets",
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "build samples",
+      "type": "shell",
+      "command": "cargo build --release -p rusty -p stdref; cargo build --profile stripped -p rusty",
+      "problemMatcher": ["$rustc"],
+      "detail": "Test subjects: rusty with a full PDB, rusty as shipped (stripped), and the std reference program."
+    },
+    {
+      "label": "learn std signatures",
+      "type": "shell",
+      "command": "cargo run -q -p tarnish -- sigs add target/release/stdref.exe",
+      "dependsOn": ["build samples"],
+      "problemMatcher": [],
+      "detail": "Teaches Tarnish this rustc's std functions, for naming them in stripped binaries."
+    },
+    {
+      "label": "Tarnish launcher",
+      "type": "shell",
+      "command": "./Tarnish.cmd",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
+      "detail": "Builds a release copy, then asks: desktop app or command line."
+    },
+    {
+      "label": "run GUI",
+      "type": "shell",
+      "command": "cargo run -p tarnish-gui",
+      "problemMatcher": ["$rustc"],
+      "isBackground": false
+    },
+    {
+      "label": "run GUI on sample",
+      "type": "shell",
+      "command": "cargo run -p tarnish-gui -- target/release/rusty.exe",
+      "dependsOn": ["build samples"],
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "decompile sample function",
+      "type": "shell",
+      "command": "cargo run -q -p tarnish -- decompile target/release/rusty.exe '${input:function}'",
+      "dependsOn": ["build samples"],
+      "problemMatcher": ["$rustc"],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "decompile sample function (stripped)",
+      "type": "shell",
+      "command": "cargo run -q -p tarnish -- --no-pdb decompile target/stripped/rusty.exe '${input:function}'",
+      "dependsOn": ["build samples"],
+      "problemMatcher": ["$rustc"],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "function",
+      "type": "promptString",
+      "description": "Function: name, part of a name, sub_<hex> or 0x<address>",
+      "default": "rusty::first_even"
+    }
+  ]
+}

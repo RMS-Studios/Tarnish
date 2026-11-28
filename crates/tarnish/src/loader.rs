@@ -125,7 +125,7 @@ impl Image {
         let partial: Vec<&Function> = if exact.is_empty() {
             self.functions
                 .values()
-                .filter(|f| f.name.as_deref().map_or(false, |n| n.contains(q)) || f.aliases.iter().any(|a| a.contains(q)))
+                .filter(|f| f.name.as_deref().is_some_and(|n| n.contains(q)) || f.aliases.iter().any(|a| a.contains(q)))
                 .collect()
         } else {
             exact

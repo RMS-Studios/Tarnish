@@ -21,10 +21,17 @@ if (*param_1 == 0)                               if (matches!(param_1, Circle))
    ->vtable + iVar3) + 0x18))(...)               param_1.ptr[iVar3 / 0x10].volume()
 ```
 
-## Build
+## Quick start
 
 Needs Rust (MSVC toolchain on Windows) and a C++ compiler (Visual Studio
 Build Tools with the C++ workload). Everything else is in this repository.
+
+Double-click **`Tarnish.cmd`**, or run it from a terminal. It builds a release
+copy (a few minutes the first time) and asks whether you want the desktop app
+or the command line. Skip the question with `Tarnish.cmd gui [file]` or
+`Tarnish.cmd cli <command>`.
+
+## Build
 
 ```powershell
 cargo build
@@ -33,6 +40,10 @@ cargo build --profile stripped -p rusty        # same sample, as shipped
 ```
 
 The first `decompile` compiles the x86 processor specs (about a minute, once).
+
+Working on Tarnish in VS Code: open the folder and accept the recommended
+extensions; build, test, run and debug tasks are set up. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Use
 
@@ -142,6 +153,12 @@ locals.
 - The LLVM-signature check only covers the function being decompiled.
 - `dyn` calls are rewritten for the two shapes seen so far.
 - The lens is text-based; it only rewrites shapes it fully recognises.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, where things live and what
+a pull request needs. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md),
+and report security issues as described in [SECURITY.md](SECURITY.md).
 
 ## Credits
 

@@ -201,11 +201,8 @@ impl App {
             if ui.button("Open…").on_hover_text("Open a binary (Ctrl+O). You can also drop a file on the window.").clicked() {
                 self.pick_file();
             }
-            if ui
-                .checkbox(&mut self.ignore_pdb, "Ignore PDB")
-                .on_hover_text("Treat the binary as stripped even if its PDB is next to it (applies to the next open)")
-                .changed()
-            {}
+            ui.checkbox(&mut self.ignore_pdb, "Ignore PDB")
+                .on_hover_text("Treat the binary as stripped even if its PDB is next to it (applies to the next open)");
             ui.separator();
             let can_back = self.pos > 0;
             let can_fwd = self.pos + 1 < self.history.len();
