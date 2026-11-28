@@ -88,6 +88,12 @@ recovers from a stripped binary even when the PDB is next to it.
 
 ## Releases
 
+Before releasing, write what's new under **Unreleased** in
+[CHANGELOG.md](CHANGELOG.md): that section becomes the release notes, along
+with the list of commits since the previous release
+(`scripts/release-notes.ps1 -Out notes.md` previews them). After the release,
+move those items under a heading for it.
+
 Releases only happen when a maintainer starts one: on GitHub, **Actions →
 Release → Run workflow** (choose the branch), or `gh workflow run
 release.yml --ref main`. It tests, packages and publishes that branch's
@@ -126,6 +132,13 @@ you can; engine changes are harder to review.
   necessary. The existing modules are a good model.
 - Keep pull requests focused on one thing. Write commit messages that say
   what changed and why.
+
+## Questions and ideas
+
+Ask in [Discussions](https://github.com/RMS-Studios/Tarnish/discussions):
+how to use something, whether Tarnish can handle a kind of binary, or an
+idea you want to talk through before building it. Issues are for bugs and
+concrete feature requests.
 
 ## Reporting bugs
 

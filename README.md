@@ -23,6 +23,20 @@ if (*param_1 == 0)                               if (matches!(param_1, Circle))
    ->vtable + iVar3) + 0x18))(...)               param_1.ptr[iVar3 / 0x10].volume()
 ```
 
+## Screenshots
+
+**Decompile view.** A `dyn Speaker` call rewritten as `.volume()`, with every implementation it can reach, and the trait's vtables on the right.
+
+![Decompiling a function that calls through a trait object](assets/screenshots/decompile.png)
+
+**Listing view.** Disassembly with function labels and clickable jump targets; data sections show as hex.
+
+![The listing view: disassembly of rusty::first_even](assets/screenshots/listing.png)
+
+**Stripped binary, no debug info.** Library functions named from signatures, unnamed functions tagged with the source line they panic at, and an `Option`-style `(0|1, value)` return recovered from how callers use it.
+
+![Decompiling a stripped Rust binary](assets/screenshots/stripped.png)
+
 ## Quick start
 
 Needs Rust (MSVC toolchain on Windows) and a C++ compiler (Visual Studio
@@ -186,8 +200,10 @@ locals.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, where things live and what
-a pull request needs. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md),
+Questions and ideas go in [Discussions](https://github.com/RMS-Studios/Tarnish/discussions);
+bugs go in [Issues](https://github.com/RMS-Studios/Tarnish/issues). See
+[CONTRIBUTING.md](CONTRIBUTING.md) for setup, where things live and what a
+pull request needs. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md),
 and report security issues as described in [SECURITY.md](SECURITY.md).
 
 ## Credits

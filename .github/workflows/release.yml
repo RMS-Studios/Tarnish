@@ -25,7 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          # Full history and tags: the release notes list commits since the
+          # previous release.
+          fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -39,6 +41,10 @@ jobs:
         shell: pwsh
         run: ./scripts/package.ps1
 
+      - name: Release notes
+        shell: pwsh
+        run: ./scripts/release-notes.ps1 -Out release-notes.md
+
       - name: Publish release
         shell: pwsh
         env:
@@ -50,17 +56,10 @@ jobs:
             Write-Host "Release $tag already exists; nothing to do."
             exit 0
           }
-          $notes = @"
-          Built from commit ${{ github.sha }}.
-
-          Download ``Tarnish-${{ steps.pkg.outputs.short }}-windows-x64.zip``, unzip it anywhere, and run ``Tarnish.cmd`` (or ``tarnish-gui.exe`` / ``tarnish.exe`` directly).
-
-          Changes: https://github.com/${{ github.repository }}/commits/${{ github.sha }}
-          "@
           gh release create $tag `
             '${{ steps.pkg.outputs.zip }}' `
             '${{ steps.pkg.outputs.json }}' `
             --target '${{ github.sha }}' `
             --title '${{ steps.pkg.outputs.title }}' `
-            --notes $notes `
+            --notes-file release-notes.md `
             --latest
