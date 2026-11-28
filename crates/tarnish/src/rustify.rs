@@ -639,7 +639,7 @@ fn flatten_payload_union(line: &str) -> String {
 
 /// The engine wraps long statements onto deeper-indented continuation lines;
 /// join them so each statement is one line for pattern matching.
-fn join_wrapped(c: &str) -> Vec<String> {
+pub(crate) fn join_wrapped(c: &str) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for line in c.lines() {
         let indent = line.len() - line.trim_start().len();

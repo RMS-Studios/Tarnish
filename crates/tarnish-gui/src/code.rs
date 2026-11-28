@@ -27,11 +27,15 @@ pub struct Span {
 const KEYWORDS: &[&str] = &[
     "fn", "if", "else", "while", "do", "for", "return", "goto", "break", "continue", "switch", "case",
     "default", "let", "match", "loop", "as", "mut", "const", "static", "struct", "enum", "union", "dyn",
+    "func", "new",
 ];
 const TYPES: &[&str] = &[
     "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64",
     "f80", "f128", "bool", "char", "str", "void", "code", "undef1", "undef2", "undef4", "undef8", "c_char",
     "u16char", "Option", "Result", "Box", "Vec", "String", "Self",
+    // Go
+    "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr",
+    "float32", "float64", "string", "byte", "rune", "error", "type", "itab",
 ];
 const VARIANTS: &[&str] = &["Some", "None", "Ok", "Err", "true", "false"];
 
@@ -174,6 +178,18 @@ fn path(s: &str, names: &HashMap<String, u64>) -> (usize, Option<u64>) {
         end = ident(end + 2);
     }
     let mut best = (end, names.get(&s[..end]).copied());
+
+    // Go: `main.(*Circle).Area`, `internal/bytealg.IndexByteString`,
+    // `main.counter.func1`. Take the longest run of name characters that is
+    // a known function.
+    if best.1.is_none() {
+        let go_end = b.iter().take(160).position(|&c| !(c.is_ascii_alphanumeric() || b"_./()*-".contains(&c))).unwrap_or(b.len().min(160));
+        for e in (end + 1..=go_end).rev() {
+            if let Some(&a) = names.get(&s[..e]) {
+                return (e, Some(a));
+            }
+        }
+    }
 
     // With generic arguments: `drop_glue<Vec<u8> >`, `louder<rusty::Dog>`.
     let mut j = end;

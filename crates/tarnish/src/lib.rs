@@ -1,4 +1,4 @@
-//! Tarnish: a Rust-aware decompiler.
+//! Tarnish: a decompiler that understands Rust and Go.
 //!
 //! The library behind both front ends (the `tarnish` CLI and `tarnish-gui`).
 //! Most callers only need [`Session`]: open a binary once, then decompile
@@ -6,6 +6,10 @@
 
 pub mod build_info;
 pub mod disasm;
+pub mod goabi;
+pub mod golens;
+pub mod gopclntab;
+pub mod gotypes;
 pub mod loader;
 pub mod pdbtypes;
 pub mod rdata;

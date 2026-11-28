@@ -8,7 +8,7 @@ if /i "%~1"=="gui" goto gui
 if /i "%~1"=="cli" goto cli
 
 echo.
-echo   Tarnish - a Rust-aware decompiler
+echo   Tarnish - a decompiler for Rust and Go
 echo.
 echo     1  Desktop app
 echo     2  Command line

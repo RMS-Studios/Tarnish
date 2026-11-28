@@ -53,6 +53,8 @@ pub struct Loaded {
     /// Where to start: the program's own `main`, else the entry point.
     pub start: u64,
     pub has_pdb: bool,
+    /// "Go" or "Rust" (also for unknown languages, which get the Rust lens).
+    pub lang: &'static str,
 }
 
 #[derive(Clone)]
@@ -202,7 +204,7 @@ fn loaded(s: &Session, path: PathBuf) -> Loaded {
         .values()
         .find(|f| {
             f.name.as_deref().is_some_and(|n| {
-                n.ends_with("::main") && !["std::", "core::", "alloc::"].iter().any(|p| n.starts_with(p))
+                n == "main.main" || n.ends_with("::main") && !["std::", "core::", "alloc::"].iter().any(|p| n.starts_with(p))
             })
         })
         .map(|f| f.addr)
@@ -252,6 +254,7 @@ fn loaded(s: &Session, path: PathBuf) -> Loaded {
         names,
         start,
         has_pdb: s.img.pdb_path.is_some(),
+        lang: if s.img.lang == tarnish::loader::SourceLang::Go { "Go" } else { "Rust" },
         path,
     }
 }

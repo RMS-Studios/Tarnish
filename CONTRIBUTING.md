@@ -52,6 +52,11 @@ tarnish sigs add target/release/stdref.exe  # learn std signatures for this rust
 feature (enums, `Option`/`Result`, slices, trait objects, panics). When you
 teach Tarnish something new, add a function to it that shows the feature.
 
+`samples/gopher` is the same for Go (needs [Go](https://go.dev/dl/)); build
+it with the "build Go samples" VS Code task, which makes a Windows build with
+and without symbols and a stripped Linux build in `target/go`. Functions
+there are marked `//go:noinline` so they stay separate.
+
 Pass `--no-pdb` (or tick "Ignore PDB" in the app) to see what Tarnish
 recovers from a stripped binary even when the PDB is next to it.
 
@@ -66,6 +71,7 @@ recovers from a stripped binary even when the PDB is next to it.
 | Library signatures for stripped binaries | `sigs.rs` |
 | Panic locations, string literals | `rdata.rs` |
 | Rewriting output into Rust (the lens) | `rustify.rs` |
+| Go: function table, register ABI, type descriptors, the Go lens | `gopclntab.rs`, `goabi.rs`, `gotypes.rs`, `golens.rs` |
 | Opening a binary and decompiling (shared by CLI and GUI) | `session.rs` |
 | Command line | `crates/tarnish/src/main.rs` |
 | Desktop app | `crates/tarnish-gui/src/` |

@@ -2,7 +2,7 @@
 
 # Tarnish
 
-A Rust-aware decompiler by RMS Studios.
+A decompiler that understands Rust and Go, by RMS Studios.
 
 General-purpose decompilers assume binaries came from C or C++. Rust breaks
 those assumptions everywhere: `Option`/`Result` come back in two registers,
@@ -10,7 +10,10 @@ enums are tagged unions with niche-packed discriminants, slices are
 pointer+length pairs, trait objects dispatch through vtables, and LLVM
 rewrites the calling convention of internal functions. On Rust code, C-model
 decompilers produce output that is technically correct and practically
-unreadable. Tarnish exists to fix that, first for Rust, then Go and Swift.
+unreadable. Go has its own calling convention, a runtime that interleaves
+stack checks into every function, and strings, slices and interfaces that
+are all multi-word values. Tarnish exists to fix that: Rust first, now Go,
+Swift next.
 
 ```text
 C-model output                                   Tarnish
@@ -72,6 +75,15 @@ cargo build --release -p rusty                 # sample with a full PDB
 cargo build --profile stripped -p rusty        # same sample, as shipped
 ```
 
+The Go sample needs [Go](https://go.dev/dl/) installed; in VS Code, run the
+"build Go samples" task, or:
+
+```powershell
+cd samples/gopher
+go build -trimpath -o ../../target/go/gopher.exe .
+go build -trimpath -ldflags="-s -w" -o ../../target/go/gopher-stripped.exe .
+```
+
 The first `decompile` compiles the x86 processor specs (about a minute, once).
 
 Working on Tarnish in VS Code: open the folder and accept the recommended
@@ -98,7 +110,8 @@ Open a binary with **Open…** (Ctrl+O) or drop it on the window.
   any function name to jump to it. Listing shows the disassembly of code
   sections (function labels, addresses, bytes, instructions, clickable call
   and jump targets) or a hex and ASCII dump of data sections. "Rust lens"
-  switches between Tarnish's Rust view and the engine's plain C-style output.
+  switches between Tarnish's Rust view and the engine's plain C-style output
+  (for Go programs it's the "Go lens").
 - **Go to** (Ctrl+G, or G): an address (`0x4b1e60`, `4b1e60`), a `sub_…`
   name or a function name. Back/Forward (Alt+←/→) retrace your steps across
   functions and addresses.
@@ -166,6 +179,30 @@ Global flags: `--no-pdb` treats a binary as stripped even if its PDB exists;
 - **String literals.** Rust strings are pointer+length, not NUL-terminated;
   `x.ptr = 0x14001d478; x.len = 4;` becomes `x = "8080";`.
 
+### Go
+
+Go needs no debug info for most of this: the runtime itself depends on the
+tables Tarnish reads, so they survive `-ldflags="-s -w"`.
+
+- **Function table** (`gopclntab.rs`). `runtime.pclntab` gives every function
+  its name, exact bounds and source file and line, on Windows and Linux, for
+  Go 1.16 and later.
+- **Register ABI** (`goabi.rs`). Go 1.17+ passes arguments in RAX, RBX, RCX,
+  RDI, RSI, R8-R11 and X0-X14. Before growing its stack, every function spills
+  its argument registers in order; Tarnish reads that spill to lock each
+  function's exact inputs, so calls show their arguments.
+- **Runtime control flow.** `runtime.morestack` and the panic functions are
+  marked as never returning, so the stack check and bounds checks don't turn
+  bodies into loops.
+- **Type descriptors** (`gotypes.rs`). Found through `runtime.moduledata`;
+  addresses of types and itabs print as `type(main.Circle)` and
+  `itab(main.Rect, main.Shape)`, which makes type switches and interface
+  conversions readable.
+- **The Go lens** (`golens.rs`): no stack-check boilerplate, Go signatures
+  (`func main.divmod(param_1 int64, param_2 int64) (undef8, undef8)`),
+  `return a, b;`, string arguments as literals (`fmt.Sprintf("%s r=%g", ...)`),
+  `new(T)`, and static strings as `&"rect"`.
+
 ### The Rust lens
 
 `rustify.rs` rewrites the engine's C-shaped output using all of the above:
@@ -185,6 +222,7 @@ locals.
 | `engine/specs/x86` | x86 processor specifications for the engine. |
 | `samples/rusty` | Test subject: enums, `Option`/`Result`, trait objects, panics. |
 | `samples/stdref` | Reference program that `tarnish sigs add` learns std signatures from. |
+| `samples/gopher` | Go test subject: multiple results, strings, slices, interfaces, closures, panics. |
 | `assets/icon` | The Tarnish icon: `tarnish.svg` and the PNG / `.ico` files rendered from it. |
 | `tools/icongen` | Renders the icon files from the SVG (`cargo run -p icongen`). |
 
@@ -197,6 +235,11 @@ locals.
 - The LLVM-signature check only covers the function being decompiled.
 - `dyn` calls are rewritten for the two shapes seen so far.
 - The lens is text-based; it only rewrites shapes it fully recognises.
+- Go: result types aren't known, so results show as `undef8` words, and a
+  float result can show as the integer register. DWARF (present in
+  non-stripped Go binaries) isn't read yet.
+- Go on 32-bit x86 gets names and source lines but not argument recovery
+  (it passes arguments on the stack).
 
 ## Contributing
 
@@ -231,7 +274,8 @@ What Tarnish adds on top (`crates/`): the C API and direct memory loading,
 Rust-named core types, exact-storage signature locking, PDB type import, Rust
 ABI and enum modelling, trait-object recovery, library signatures, function
 discovery, call-site pair-return inference, panic-location and string
-recovery, and the Rust lens.
+recovery, the Rust lens, and Go support (function table, register ABI, type
+descriptors and the Go lens).
 
 ## License
 

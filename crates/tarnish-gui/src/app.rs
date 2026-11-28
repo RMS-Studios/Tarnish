@@ -439,13 +439,17 @@ impl App {
                 self.goto_query(&q);
             }
             ui.separator();
-            ui.toggle_value(&mut self.lens, "Rust lens")
-                .on_hover_text("On: Tarnish's Rust view. Off: the engine's C-style output.");
+            let lang = self.loaded.as_ref().map_or("Rust", |l| l.lang);
+            ui.toggle_value(&mut self.lens, format!("{lang} lens"))
+                .on_hover_text(format!("On: Tarnish's {lang} view. Off: the engine's C-style output."));
             if let Some(l) = &self.loaded {
                 ui.separator();
                 ui.label(RichText::new(worker::file_name(&l.path)).monospace())
                     .on_hover_text(l.path.display().to_string());
-                if !l.has_pdb {
+                if l.lang == "Go" {
+                    ui.label(RichText::new("Go").small().color(Color32::from_rgb(120, 200, 230)))
+                        .on_hover_text("Names, bounds and source lines come from Go's own function table");
+                } else if !l.has_pdb {
                     ui.label(RichText::new("no PDB").small().color(Color32::from_rgb(220, 170, 90)))
                         .on_hover_text("Names come from library signatures; types from inference");
                 }
@@ -1104,6 +1108,9 @@ const ACCENT: Color32 = Color32::from_rgb(126, 196, 180);
 /// std/core/alloc, compiler support and C runtime code, as opposed to the
 /// program's own functions.
 fn is_library(f: &tarnish::FuncEntry) -> bool {
+    if let Some(known) = f.library {
+        return known;
+    }
     if !f.source.is_empty() {
         return false; // it panics in the program's own source
     }

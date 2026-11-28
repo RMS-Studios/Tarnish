@@ -55,6 +55,14 @@ pub struct Image {
     pub rustc_commit: Option<String>,
     pub pdb_path: Option<PathBuf>,
     pub image_base: u64,
+    /// Go only: the toolchain version (`go1.23.4`) from the embedded build info.
+    pub go_version: Option<String>,
+    /// Go only: each function's source file and line, from `runtime.pclntab`.
+    pub go_lines: BTreeMap<u64, (String, u32)>,
+    /// Go only: bytes of register/stack arguments each function takes.
+    pub go_args: BTreeMap<u64, u32>,
+    /// Go only: address of the function table header.
+    pub go_pcheader: Option<u64>,
 }
 
 impl Image {
@@ -92,6 +100,9 @@ impl Image {
         };
         img.lang = lang;
         img.rustc_commit = rustc_commit(&bytes);
+        if lang == SourceLang::Go {
+            apply_go_table(&mut img, &bytes);
+        }
         crate::disasm::discover(&mut img);
         Ok(img)
     }
@@ -187,6 +198,69 @@ fn rustc_commit(bytes: &[u8]) -> Option<String> {
         i = s;
     }
     None
+}
+
+/// Names, bounds and source lines for every Go function, from the table the
+/// Go runtime itself uses (present even when the binary is stripped), and the
+/// Go calling convention for the engine.
+fn apply_go_table(img: &mut Image, bytes: &[u8]) {
+    img.go_version = go_version(bytes);
+    // Go 1.17+ passes arguments in registers on amd64 (RAX, RBX, RCX, RDI,
+    // RSI, R8-R11), which the engine's golang compiler spec describes.
+    if img.bits == 64 {
+        img.target = img.target.rsplit_once(':').map(|(a, _)| format!("{a}:golang")).unwrap_or(img.target.clone());
+    }
+    let Some(t) = crate::gopclntab::read(img) else {
+        img.symbol_source += ", no Go function table found";
+        return;
+    };
+    let n = t.funcs.len();
+    img.go_pcheader = Some(t.addr);
+    for g in t.funcs {
+        let f = img.functions.entry(g.addr).or_insert(Function { addr: g.addr, end: None, name: None, mangled: None, aliases: vec![] });
+        if let Some(old) = f.name.replace(g.name) {
+            if old != "entry" && Some(&old) != f.name.as_ref() {
+                f.aliases.push(old);
+            }
+        }
+        f.end = Some(g.end);
+        img.go_args.insert(g.addr, g.args);
+        if !g.file.is_empty() {
+            img.go_lines.insert(g.addr, (g.file, g.line));
+        }
+    }
+    img.symbol_source += &format!(", {n} from the Go function table (format {})", t.format);
+}
+
+/// Reads the Go version from the build info blob the linker embeds
+/// (`\xff Go buildinf:`, Go 1.13+), falling back to the first `go1.N` string.
+fn go_version(bytes: &[u8]) -> Option<String> {
+    let magic = b"\xff Go buildinf:";
+    if let Some(p) = bytes.windows(magic.len()).position(|w| w == magic) {
+        let flags = *bytes.get(p + 15)?;
+        // Go 1.18+ inlines the strings after the 32-byte header: varint length, bytes.
+        if flags & 2 != 0 {
+            let mut i = p + 32;
+            let (mut n, mut shift) = (0usize, 0);
+            loop {
+                let b = *bytes.get(i)?;
+                i += 1;
+                n |= ((b & 0x7f) as usize) << shift;
+                if b & 0x80 == 0 {
+                    break;
+                }
+                shift += 7;
+            }
+            let v = bytes.get(i..i + n)?;
+            if v.starts_with(b"go") {
+                return Some(String::from_utf8_lossy(v).into_owned());
+            }
+        }
+    }
+    let needle = b"go1.";
+    let p = bytes.windows(needle.len()).position(|w| w == needle)?;
+    let end = bytes[p..].iter().position(|c| !(c.is_ascii_alphanumeric() || *c == b'.')).map_or(bytes.len(), |e| p + e);
+    (end - p < 16).then(|| String::from_utf8_lossy(&bytes[p..end]).into_owned())
 }
 
 fn detect_lang(bytes: &[u8]) -> SourceLang {
@@ -335,6 +409,10 @@ fn load_pe(path: &Path, bytes: &[u8], pe: &goblin::pe::PE) -> Result<Image> {
         rustc_commit: None,
         pdb_path,
         image_base: base,
+        go_version: None,
+        go_lines: BTreeMap::new(),
+        go_args: BTreeMap::new(),
+        go_pcheader: None,
     })
 }
 
@@ -450,5 +528,9 @@ fn load_elf(path: &Path, bytes: &[u8], elf: &goblin::elf::Elf) -> Result<Image> 
         rustc_commit: None,
         pdb_path: None,
         image_base: 0,
+        go_version: None,
+        go_lines: BTreeMap::new(),
+        go_args: BTreeMap::new(),
+        go_pcheader: None,
     })
 }

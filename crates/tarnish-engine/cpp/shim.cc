@@ -334,8 +334,15 @@ int tarnish_set_signature(void *p, uint64_t addr, const char *xml, char **err) {
     // inputs="infer": lock only the return value and let the engine work out
     // the parameters (used when the declared ones don't match the code).
     bool infer_inputs = false;
-    for (int4 i = 0; i < root->getNumAttributes(); ++i)
+    bool noreturn = false;
+    for (int4 i = 0; i < root->getNumAttributes(); ++i) {
       if (root->getAttributeName(i) == "inputs" && root->getAttributeValue(i) == "infer") infer_inputs = true;
+      if (root->getAttributeName(i) == "noreturn" && root->getAttributeValue(i) == "true") noreturn = true;
+    }
+    // <sig noreturn="true"/>: only mark the function as never returning (Go's
+    // panics and its stack-growth stub), leaving everything else inferred.
+    if (noreturn) proto.setNoReturn(true);
+    if (noreturn && root->getChildren().empty()) return 0;
 
     store->clearAllInputs();
     proto.setInputLock(false);

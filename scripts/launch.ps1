@@ -74,7 +74,7 @@ while (-not $Mode) {
     $when = (Get-Item $gui).LastWriteTime.ToString('yyyy-MM-dd HH:mm')
     $label = if ($built) { $built.Substring(0, 7) } else { 'unknown commit' }
     Write-Host ""
-    Write-Host "  Tarnish - a Rust-aware decompiler" -ForegroundColor Cyan
+    Write-Host "  Tarnish - a decompiler for Rust and Go" -ForegroundColor Cyan
     Write-Host "  build $label, compiled $when" -ForegroundColor DarkGray
     if ($built -and $source -and $built -ne $source) {
         Write-Host "  The source has moved on to $($source.Substring(0, 7)); press B to rebuild." -ForegroundColor Yellow

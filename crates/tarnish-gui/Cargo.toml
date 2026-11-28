@@ -1,6 +1,6 @@
 [package]
 name = "tarnish-gui"
-description = "Desktop app for Tarnish, the Rust-aware decompiler"
+description = "Desktop app for Tarnish, the decompiler for Rust and Go"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

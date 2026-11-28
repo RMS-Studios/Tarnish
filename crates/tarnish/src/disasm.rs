@@ -12,7 +12,7 @@ pub fn function_bytes<'a>(img: &'a Image, f: &Function) -> Option<&'a [u8]> {
     Some(&s.data[(f.addr - s.addr) as usize..(end - s.addr) as usize])
 }
 
-fn decode_all(bits: u32, bytes: &[u8], ip: u64) -> Vec<Instruction> {
+pub(crate) fn decode_all(bits: u32, bytes: &[u8], ip: u64) -> Vec<Instruction> {
     let mut d = Decoder::with_ip(bits, bytes, ip, DecoderOptions::NONE);
     let mut out = Vec::new();
     while d.can_decode() {

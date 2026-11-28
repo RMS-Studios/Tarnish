@@ -10,6 +10,17 @@ under a heading for that release (`## Tarnish <hash> (<date>)`) and leave
 
 ## Unreleased
 
+Tarnish now decompiles Go as well as Rust.
+
+### Go
+- Every Go function gets its name, exact bounds and source file and line from Go's own function table (`runtime.pclntab`), even in binaries built with `-ldflags="-s -w"`. Works for Windows and Linux, Go 1.16 and later.
+- Arguments follow Go's register calling convention, read from the spill code each function has, so calls show what they pass: `strings.TrimSpace(param_1,param_2)`.
+- Go's runtime panics and stack-growth check are marked as never returning, so function bodies no longer come out as one big loop.
+- A Go lens: drops the stack-check boilerplate, prints Go-style signatures (`func main.divmod(param_1 int64, param_2 int64) (undef8, undef8)`), multiple results as `return a, b;`, string arguments as literals, and type descriptors and itabs by name (`itab(main.Rect, main.Shape)`, `new(int)`, `&"rect"`).
+- The desktop app sorts a Go program's own packages first, shows each function's source line, and switches to a "Go lens" toggle.
+
+## Tarnish d71ff28 (2026-11-28)
+
 The first public release of Tarnish, a Rust-aware decompiler.
 
 ### Rust-aware decompiling

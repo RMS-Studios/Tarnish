@@ -11,7 +11,7 @@ use tarnish::{pdbtypes, sigs, vtables, Session};
 #[command(
     name = "tarnish",
     version = concat!(env!("CARGO_PKG_VERSION"), " (commit ", env!("TARNISH_COMMIT"), ")"),
-    about = "A Rust-aware decompiler"
+    about = "A decompiler that understands Rust and Go"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -47,7 +47,7 @@ enum Cmd {
         /// Extra types in the engine's XML type format (`<types>...</types>`)
         #[arg(long)]
         types: Option<PathBuf>,
-        /// Raw engine output: skip PDB types and Rust-aware rewriting
+        /// Raw engine output: skip PDB types and the Rust/Go rewriting
         #[arg(long)]
         raw: bool,
     },

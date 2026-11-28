@@ -38,6 +38,13 @@
       "detail": "Test subjects: rusty with a full PDB, rusty as shipped (stripped), and the std reference program."
     },
     {
+      "label": "build Go samples",
+      "type": "shell",
+      "command": "cd samples/gopher; go build -trimpath -o ../../target/go/gopher.exe .; go build -trimpath -ldflags='-s -w' -o ../../target/go/gopher-stripped.exe .; $env:GOOS='linux'; go build -trimpath -ldflags='-s -w' -o ../../target/go/gopher-linux .",
+      "problemMatcher": ["$go"],
+      "detail": "Go test subject: Windows with and without symbols, and a stripped Linux build. Needs Go installed."
+    },
+    {
       "label": "learn std signatures",
       "type": "shell",
       "command": "cargo run -q -p tarnish -- sigs add target/release/stdref.exe",

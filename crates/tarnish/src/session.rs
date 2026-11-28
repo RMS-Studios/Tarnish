@@ -73,8 +73,12 @@ pub struct FuncEntry {
     pub name: String,
     /// False for `sub_XXXX` placeholders.
     pub named: bool,
-    /// The program's own source lines this function panics at, if any.
+    /// Rust: the program's own source lines this function panics at, if any.
+    /// Go: the function's source file and line.
     pub source: String,
+    /// Whether this is library code, when the binary says so for certain
+    /// (Go's package paths); `None` leaves it to the caller's heuristics.
+    pub library: Option<bool>,
 }
 
 /// Result of decompiling one function.
@@ -109,6 +113,7 @@ pub struct Session {
     /// Messages from loading, for the user.
     pub notes: Vec<String>,
     layouts: HashMap<String, EnumLayout>,
+    go_types: Option<crate::gotypes::GoTypes>,
     sigs: HashMap<u64, String>,
     plain: bool,
     d: Decompiler,
@@ -157,12 +162,18 @@ impl Session {
             Some(r) => r.apply(&mut d)?,
             None => HashMap::new(),
         };
-        if rust.is_none() && !plain {
+        if img.lang == SourceLang::Go {
+            apply_go_signatures(&img, &mut d);
+        } else if rust.is_none() && !plain {
             apply_pair_returns(&img, &mut d);
         }
         let layouts = rust.as_ref().map(RustInfo::enum_layouts).unwrap_or_default();
         let locs = rdata::locations(&img);
-        Ok(Session { img, rust, locs, notes, layouts, sigs, plain, d })
+        let go_types = img.go_pcheader.and_then(|p| crate::gotypes::GoTypes::find(&img, p));
+        if img.lang == SourceLang::Go && go_types.is_none() {
+            notes.push("couldn't find Go's type descriptors; types and itabs stay as addresses".into());
+        }
+        Ok(Session { img, rust, locs, notes, layouts, go_types, sigs, plain, d })
     }
 
     /// All functions worth listing: named ones, plus unnamed ones that point
@@ -170,17 +181,23 @@ impl Session {
     pub fn functions(&self, all: bool) -> Vec<FuncEntry> {
         let mut out = vec![];
         for f in self.img.functions.values() {
-            let source = if f.name.is_none() { self.source_lines(f) } else { String::new() };
+            // Go's function table knows every function's source line; Rust
+            // only has panic locations, worth showing for unnamed functions.
+            let source = if f.name.is_none() || self.img.lang == SourceLang::Go { self.source_lines(f) } else { String::new() };
             if f.name.is_none() && !all && source.is_empty() {
                 continue;
             }
-            out.push(FuncEntry { addr: f.addr, name: f.display_name(), named: f.name.is_some(), source });
+            let library = (self.img.lang == SourceLang::Go).then(|| f.name.as_deref().is_none_or(crate::gopclntab::is_library_name));
+            out.push(FuncEntry { addr: f.addr, name: f.display_name(), named: f.name.is_some(), source, library });
         }
         out
     }
 
     /// Where a function's own (non-library) panic locations point: `src\main.rs:24, 31`.
     pub fn source_lines(&self, f: &Function) -> String {
+        if let Some((file, line)) = self.img.go_lines.get(&f.addr) {
+            return format!("{file}:{line}");
+        }
         let mut by_file: BTreeMap<String, BTreeSet<u32>> = Default::default();
         for a in disasm::data_refs(&self.img, f) {
             if let Some(l) = self.locs.get(&a).filter(|l| !l.is_library()) {
@@ -234,6 +251,8 @@ impl Session {
         }
         let rust = if self.plain {
             c.clone()
+        } else if self.img.lang == SourceLang::Go {
+            crate::golens::GoLens { img: &self.img, types: self.go_types.as_ref() }.apply(&c)
         } else {
             let lens = rustify::Lens::new(&self.layouts).with_image(&self.img, &self.locs);
             match &self.rust {
@@ -266,6 +285,19 @@ impl Session {
         ];
         if let Some(c) = &img.rustc_commit {
             v.push(("rustc".into(), c.clone()));
+        }
+        if let Some(g) = &img.go_version {
+            v.push(("go".into(), g.clone()));
+        }
+        if img.lang == SourceLang::Go {
+            v.push((
+                "go types".into(),
+                match &self.go_types {
+                    Some(t) => t.describe(),
+                    None => "type descriptors not found".into(),
+                },
+            ));
+            return v; // panic Locations are a Rust thing
         }
         let own: BTreeSet<&str> = self.locs.values().filter(|l| !l.is_library()).map(|l| l.file.as_str()).collect();
         v.push((
@@ -330,6 +362,30 @@ fn apply_pair_returns(img: &Image, d: &mut Decompiler) {
         );
         let _ = d.set_signature(callee, &xml);
     }
+}
+
+/// Go: each function's argument registers (see `goabi`), and the runtime
+/// functions that never return. Every Go function starts with a stack check
+/// whose slow path calls `runtime.morestack` and jumps back to the top;
+/// panics end with a trap. Without marking those, the engine treats both as
+/// returning and the function body comes out as one big loop.
+fn apply_go_signatures(img: &Image, d: &mut Decompiler) {
+    // The register ABI is amd64 only; 386 passes everything on the stack.
+    let args = if img.bits == 64 { crate::goabi::arguments(img) } else { Default::default() };
+    for f in img.functions.values() {
+        let Some(n) = f.name.as_deref() else { continue };
+        if go_noreturn(n) {
+            let _ = d.set_signature(f.addr, r#"<sig noreturn="true"/>"#);
+        } else if let Some(a) = args.get(&f.addr) {
+            let _ = d.set_signature(f.addr, &crate::goabi::signature(a));
+        }
+    }
+}
+
+pub(crate) fn go_noreturn(name: &str) -> bool {
+    let Some(f) = name.strip_prefix("runtime.") else { return false };
+    matches!(f, "morestack" | "morestack_noctxt" | "morestackc" | "gopanic" | "throw" | "fatal" | "fatalthrow" | "fatalpanic" | "goexit0" | "abort")
+        || ((f.starts_with("panic") || f.starts_with("goPanic")) && !f.contains("Check") && !f.contains('.'))
 }
 
 /// Registers the decompiler reads that its prototype doesn't explain
