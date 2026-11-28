@@ -35,8 +35,8 @@ or the command line. Skip the question with `Tarnish.cmd gui [file]` or
 
 ## Releases and updates
 
-Every push to `main` is built and published as a release titled with its
-commit, e.g. **Tarnish 0ca9853 (2026-11-28)**, tagged `build-0ca9853`. Download
+Releases are published by hand and titled with the commit they were built
+from, e.g. **Tarnish 0ca9853 (2026-11-28)**, tagged `build-0ca9853`. Download
 the zip, unzip it anywhere, and run `Tarnish.cmd`; no Rust needed.
 
 Every build knows the commit it came from: `tarnish --version`, the app's

@@ -86,10 +86,13 @@ recovers from a stripped binary even when the PDB is next to it.
 
 ## Releases
 
-Releases are automatic: `.github/workflows/release.yml` tests, packages and
-publishes every push to `main` as `Tarnish <short-hash> (<date>)`. The
-packaging is `scripts/package.ps1`; run it yourself to try a package
-(output in `target/dist`). Each release carries a `build.json` that the apps'
+Releases only happen when a maintainer starts one: on GitHub, **Actions →
+Release → Run workflow** (choose the branch), or `gh workflow run
+release.yml --ref main`. It tests, packages and publishes that branch's
+latest commit as `Tarnish <short-hash> (<date>)`; running it again on a
+commit that already has a release does nothing. Pushing commits never
+publishes anything. The packaging is `scripts/package.ps1`; run it yourself
+to try a package (output in `target/dist`). Each release carries a `build.json` that the apps'
 update check reads, so a release is also what tells users to update.
 
 Builds are stamped with their commit by `crates/tarnish/build.rs`

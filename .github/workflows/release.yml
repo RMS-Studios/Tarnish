@@ -1,12 +1,12 @@
-# Every push to main becomes a release titled with its commit, e.g.
+# Publishes a release, only when someone runs it: Actions tab -> Release ->
+# "Run workflow" (pick the branch), or `gh workflow run release.yml`.
+# The release is titled with the commit it was built from, e.g.
 # "Tarnish 0ca9853 (2026-11-28)", tagged build-0ca9853, with the Windows
 # package and build.json attached. The apps' update check reads build.json
 # from the latest release, so publishing here is what tells users to update.
 name: Release
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
