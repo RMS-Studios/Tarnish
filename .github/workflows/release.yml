@@ -56,10 +56,22 @@ jobs:
             Write-Host "Release $tag already exists; nothing to do."
             exit 0
           }
-          gh release create $tag `
-            '${{ steps.pkg.outputs.zip }}' `
-            '${{ steps.pkg.outputs.json }}' `
-            --target '${{ github.sha }}' `
-            --title '${{ steps.pkg.outputs.title }}' `
-            --notes-file release-notes.md `
-            --latest
+          # The first release run was refused with HTTP 403 "Resource not
+          # accessible by integration" even though this token had contents:
+          # write; the same calls worked from a later run. Retry a few times
+          # before giving up, and clean up a half-made release in between.
+          for ($try = 1; $try -le 3; $try++) {
+            gh release create $tag `
+              '${{ steps.pkg.outputs.zip }}' `
+              '${{ steps.pkg.outputs.json }}' `
+              --target '${{ github.sha }}' `
+              --title '${{ steps.pkg.outputs.title }}' `
+              --notes-file release-notes.md `
+              --latest
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Host "Publishing failed (attempt $try of 3)."
+            gh release delete $tag --yes --cleanup-tag 2>$null
+            if ($try -lt 3) { Start-Sleep -Seconds 30 }
+          }
+          Write-Host "::error::GitHub refused to create the release. Check Settings -> Actions -> General -> Workflow permissions (repo and organization), or publish locally: scripts/package.ps1, scripts/release-notes.ps1, gh release create."
+          exit 1
