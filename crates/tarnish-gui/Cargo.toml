@@ -1,0 +1,18 @@
+[package]
+name = "tarnish-gui"
+description = "Desktop app for Tarnish, the Rust-aware decompiler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "tarnish-gui"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+eframe = "0.37.0"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+rfd = "0.18.0"
+tarnish = { path = "../tarnish" }
+tarnish-engine = { path = "../tarnish-engine" }

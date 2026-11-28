@@ -1,0 +1,18 @@
+//! Tarnish: a Rust-aware decompiler.
+//!
+//! The library behind both front ends (the `tarnish` CLI and `tarnish-gui`).
+//! Most callers only need [`Session`]: open a binary once, then decompile
+//! functions from it as often as they like.
+
+pub mod disasm;
+pub mod loader;
+pub mod pdbtypes;
+pub mod rdata;
+pub mod rustify;
+pub mod rusttypes;
+pub mod session;
+pub mod sigs;
+pub mod specs;
+pub mod vtables;
+
+pub use session::{Decompiled, FuncEntry, Session};

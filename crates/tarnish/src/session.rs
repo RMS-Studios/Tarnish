@@ -1,0 +1,349 @@
+//! A loaded binary with the decompiler engine ready to go.
+//!
+//! Opening does the expensive work once: parse the binary, recover names
+//! (PDB or library signatures), load Rust type info, start the engine and
+//! feed it types and signatures. After that each `decompile` call only runs
+//! the engine on one function and applies the Rust lens.
+//!
+//! The engine keeps global state and isn't thread-safe, so a `Session` must
+//! stay on the thread that created it (it is neither `Send` nor `Sync`).
+
+use crate::loader::{Function, Image, SourceLang};
+use crate::rdata::Location;
+use crate::rusttypes::EnumLayout;
+use crate::{disasm, pdbtypes, rdata, rustify, rusttypes, sigs, specs, vtables};
+use anyhow::{anyhow, bail, Result};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::Path;
+use tarnish_engine::Decompiler;
+
+/// What Tarnish learned about a Rust binary from its PDB.
+pub struct RustInfo {
+    pub db: pdbtypes::TypeDb,
+    pub traits: HashMap<String, vtables::Trait>,
+}
+
+impl RustInfo {
+    /// Loads PDB types and trait vtables, and renames trait impl functions
+    /// (`rusty::impl$0::volume` -> `<Dog as Speaker>::volume`).
+    fn load(img: &mut Image, notes: &mut Vec<String>) -> Option<RustInfo> {
+        let pdb = img.pdb_path.clone()?;
+        let db = match pdbtypes::load(&pdb, img.image_base) {
+            Ok(db) => db,
+            Err(e) => {
+                notes.push(format!("skipping PDB types: {e}"));
+                return None;
+            }
+        };
+        let traits = vtables::analyze(&db, img);
+        for (addr, name) in vtables::impl_names(&traits, img) {
+            img.rename(addr, name);
+        }
+        Some(RustInfo { db, traits })
+    }
+
+    fn enum_layouts(&self) -> HashMap<String, EnumLayout> {
+        self.db
+            .records
+            .keys()
+            .filter_map(|n| rusttypes::enum_layout(&self.db, n))
+            .map(|l| (l.name.clone(), l))
+            .collect()
+    }
+
+    /// Feeds Rust types and Rust-ABI signatures into the engine. Every
+    /// function gets its signature, so calls show typed results too.
+    /// Returns the `<sig>` XML used for each function.
+    fn apply(&self, d: &mut Decompiler) -> Result<HashMap<u64, String>> {
+        let mut tr = rusttypes::Translator::new(&self.db, &self.traits);
+        let sigs: HashMap<u64, String> =
+            self.db.signatures.iter().filter_map(|(&a, s)| tr.signature(s).map(|x| (a, x))).collect();
+        d.define_types(&format!("<types>\n{}</types>", tr.defs)).map_err(|e| anyhow!("defining PDB types: {e}"))?;
+        for (&addr, x) in &sigs {
+            let _ = d.set_signature(addr, x);
+        }
+        Ok(sigs)
+    }
+}
+
+/// One row of the function list.
+#[derive(Debug, Clone)]
+pub struct FuncEntry {
+    pub addr: u64,
+    pub name: String,
+    /// False for `sub_XXXX` placeholders.
+    pub named: bool,
+    /// The program's own source lines this function panics at, if any.
+    pub source: String,
+}
+
+/// Result of decompiling one function.
+#[derive(Debug, Clone)]
+pub struct Decompiled {
+    pub addr: u64,
+    pub name: String,
+    /// Comment lines shown above the code: source location, notes.
+    pub header: Vec<String>,
+    /// Output with Tarnish's Rust lens applied.
+    pub rust: String,
+    /// The engine's output before the lens.
+    pub engine: String,
+}
+
+impl Decompiled {
+    pub fn text(&self, lens: bool) -> String {
+        let mut out = format!("// {} @ {:#x}\n", self.name, self.addr);
+        for h in &self.header {
+            out.push_str(h);
+            out.push('\n');
+        }
+        out.push_str(if lens { &self.rust } else { &self.engine });
+        out
+    }
+}
+
+pub struct Session {
+    pub img: Image,
+    pub rust: Option<RustInfo>,
+    pub locs: BTreeMap<u64, Location>,
+    /// Messages from loading, for the user.
+    pub notes: Vec<String>,
+    layouts: HashMap<String, EnumLayout>,
+    sigs: HashMap<u64, String>,
+    plain: bool,
+    d: Decompiler,
+}
+
+impl Session {
+    /// Opens a binary. `plain` skips all Rust analysis (types, signatures,
+    /// pair returns, the lens), leaving the bare engine.
+    pub fn open(path: &Path, plain: bool) -> Result<Session> {
+        Self::open_with(path, plain, None)
+    }
+
+    /// Like `open`, with extra engine types in its XML format.
+    pub fn open_with(path: &Path, plain: bool, extra_types: Option<&str>) -> Result<Session> {
+        let mut notes = vec![];
+        let mut img = Image::load(path)?;
+        let rust = if plain { None } else { RustInfo::load(&mut img, &mut notes) };
+        if !plain && img.pdb_path.is_none() {
+            if let Some((named, ambiguous)) = sigs::identify(&mut img) {
+                notes.push(format!("named {named} functions from library signatures ({ambiguous} ambiguous)"));
+            }
+        }
+
+        let spec_dir = specs::ensure_x86()?;
+        let mut d = Decompiler::new();
+        for s in &img.sections {
+            d.add_section(s.addr, &s.data, s.readonly);
+        }
+        // Demangled Rust names repeat a lot (generic instances, closures), and
+        // the engine's symbol table wants them distinct.
+        let mut seen: HashMap<String, u32> = HashMap::new();
+        for f in img.functions.values() {
+            let n = f.display_name();
+            let c = seen.entry(n.clone()).or_insert(0);
+            let unique = if *c == 0 { n.clone() } else { format!("{n}#{c}") };
+            *c += 1;
+            d.add_symbol(f.addr, &unique);
+        }
+        if let Err(e) = d.init(&spec_dir, &img.target) {
+            bail!("engine init failed: {e}");
+        }
+        if let Some(xml) = extra_types {
+            d.define_types(xml).map_err(|e| anyhow!("extra types: {e}"))?;
+        }
+        let sigs = match &rust {
+            Some(r) => r.apply(&mut d)?,
+            None => HashMap::new(),
+        };
+        if rust.is_none() && !plain {
+            apply_pair_returns(&img, &mut d);
+        }
+        let layouts = rust.as_ref().map(RustInfo::enum_layouts).unwrap_or_default();
+        let locs = rdata::locations(&img);
+        Ok(Session { img, rust, locs, notes, layouts, sigs, plain, d })
+    }
+
+    /// All functions worth listing: named ones, plus unnamed ones that point
+    /// at the program's own source (or every function with `all`).
+    pub fn functions(&self, all: bool) -> Vec<FuncEntry> {
+        let mut out = vec![];
+        for f in self.img.functions.values() {
+            let source = if f.name.is_none() { self.source_lines(f) } else { String::new() };
+            if f.name.is_none() && !all && source.is_empty() {
+                continue;
+            }
+            out.push(FuncEntry { addr: f.addr, name: f.display_name(), named: f.name.is_some(), source });
+        }
+        out
+    }
+
+    /// Where a function's own (non-library) panic locations point: `src\main.rs:24, 31`.
+    pub fn source_lines(&self, f: &Function) -> String {
+        let mut by_file: BTreeMap<String, BTreeSet<u32>> = Default::default();
+        for a in disasm::data_refs(&self.img, f) {
+            if let Some(l) = self.locs.get(&a).filter(|l| !l.is_library()) {
+                by_file.entry(l.file.clone()).or_default().insert(l.line);
+            }
+        }
+        by_file
+            .into_iter()
+            .map(|(file, lines)| {
+                let ls: Vec<String> = lines.iter().map(u32::to_string).collect();
+                format!("{file}:{}", ls.join(", "))
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+
+    pub fn decompile(&mut self, addr: u64) -> Result<Decompiled> {
+        let f = self.img.functions.get(&addr).cloned().unwrap_or(Function {
+            addr,
+            end: None,
+            name: None,
+            mangled: None,
+            aliases: vec![],
+        });
+        let mut c = self.d.decompile(addr).map_err(|e| anyhow!("decompiling {addr:#x}: {e}"))?;
+        let mut header = vec![];
+        let src = self.source_lines(&f);
+        if !src.is_empty() {
+            header.push(format!("// source: {src}"));
+        }
+        // LLVM rewrites the calling convention of internal functions (dead
+        // arguments removed, pointer arguments replaced by what they point
+        // at), so the source-level signature in the PDB can be wrong for the
+        // machine code. If locking it leaves unexplained register reads, let
+        // the engine infer the parameters instead.
+        if let Some(x) = self.sigs.get(&addr).cloned() {
+            let odd = unexplained_inputs(&c);
+            if !odd.is_empty() {
+                let infer = x.replacen("<sig>", r#"<sig inputs="infer">"#, 1);
+                if self.d.set_signature(addr, &infer).is_ok() {
+                    if let Ok(c2) = self.d.decompile(addr) {
+                        c = c2;
+                        self.sigs.remove(&addr);
+                        header.push(format!(
+                            "// tarnish: parameters inferred; the PDB signature doesn't match the code (reads {})",
+                            odd.join(", ")
+                        ));
+                    }
+                }
+            }
+        }
+        let rust = if self.plain {
+            c.clone()
+        } else {
+            let lens = rustify::Lens::new(&self.layouts).with_image(&self.img, &self.locs);
+            match &self.rust {
+                Some(r) => lens.with_traits(&r.traits).apply(&c),
+                None => lens.apply(&c),
+            }
+        };
+        Ok(Decompiled { addr, name: f.display_name(), header, rust, engine: c })
+    }
+
+    /// Summary of the binary, one `(label, value)` per line.
+    pub fn info(&self) -> Vec<(String, String)> {
+        let img = &self.img;
+        let named = img.functions.values().filter(|f| f.name.is_some()).count();
+        let mut v = vec![
+            ("file".into(), img.path.display().to_string()),
+            ("format".into(), format!("{} {}-bit", img.format, img.bits)),
+            ("target".into(), img.target.clone()),
+            ("entry".into(), format!("{:#x}", img.entry)),
+            (
+                "language".into(),
+                match img.lang {
+                    SourceLang::Rust => "Rust",
+                    SourceLang::Go => "Go",
+                    SourceLang::Unknown => "unknown (C/C++?)",
+                }
+                .into(),
+            ),
+            ("functions".into(), format!("{} ({} named; {})", img.functions.len(), named, img.symbol_source)),
+        ];
+        if let Some(c) = &img.rustc_commit {
+            v.push(("rustc".into(), c.clone()));
+        }
+        let own: BTreeSet<&str> = self.locs.values().filter(|l| !l.is_library()).map(|l| l.file.as_str()).collect();
+        v.push((
+            "panics".into(),
+            format!(
+                "{} locations, {} in the program's own source{}",
+                self.locs.len(),
+                self.locs.values().filter(|l| !l.is_library()).count(),
+                if own.is_empty() { String::new() } else { format!(" ({})", own.into_iter().collect::<Vec<_>>().join(", ")) }
+            ),
+        ));
+        v
+    }
+
+    /// `dyn` traits sorted by path.
+    pub fn traits(&self) -> Vec<&vtables::Trait> {
+        let mut list: Vec<&vtables::Trait> = self.rust.iter().flat_map(|r| r.traits.values()).collect();
+        list.sort_by(|a, b| a.path.cmp(&b.path));
+        list
+    }
+
+    /// Display name of whatever function starts at `addr`.
+    pub fn name_of(&self, addr: u64) -> String {
+        self.img.functions.get(&addr).map(|f| f.display_name()).unwrap_or_else(|| format!("{addr:#x}"))
+    }
+}
+
+/// Without a PDB: lock a two-register return on every function whose callers
+/// read RDX after calling it (see `disasm::infer_pair_returns`). The engine
+/// can't see this from the callee alone, since RDX often still holds an
+/// argument on some paths (the `None` path of an `Option<i32>`).
+fn apply_pair_returns(img: &Image, d: &mut Decompiler) {
+    fn reg(family: [&str; 4], w: u32) -> &str {
+        match w {
+            1 => family[3],
+            2 => family[2],
+            4 => family[1],
+            _ => family[0],
+        }
+    }
+    let ints = |w: u32| match w {
+        1 => "u8",
+        2 => "u16",
+        4 => "u32",
+        _ => "u64",
+    };
+    for (callee, (rax, rdx)) in disasm::infer_pair_returns(img) {
+        let (rax, rdx) = (rax.next_power_of_two().clamp(1, 8), rdx.next_power_of_two().clamp(1, 8));
+        let name = format!("({}, {})", ints(rax), ints(rdx));
+        let ty = format!(
+            r#"<type name="{}" metatype="struct" size="{}" alignment="{}"><field name="0" offset="0"><typeref name="{}"/></field><field name="1" offset="{rax}"><typeref name="{}"/></field></type>"#,
+            name.replace('<', "&lt;"),
+            rax + rdx,
+            rax.max(rdx),
+            ints(rax),
+            ints(rdx)
+        );
+        let xml = format!(
+            r#"<sig inputs="infer"><ret regs="{},{}">{ty}</ret></sig>"#,
+            reg(["RDX", "EDX", "DX", "DL"], rdx),
+            reg(["RAX", "EAX", "AX", "AL"], rax)
+        );
+        let _ = d.set_signature(callee, &xml);
+    }
+}
+
+/// Registers the decompiler reads that its prototype doesn't explain
+/// (`in_R8`, `in_stack_00000028`). If a locked signature produces these,
+/// the code doesn't use the declared calling convention.
+fn unexplained_inputs(c: &str) -> Vec<String> {
+    static RE: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"\bin_(stack_[0-9a-f]+|[A-Z][A-Z0-9_]*)\b").unwrap());
+    let mut v: Vec<String> = RE
+        .captures_iter(c)
+        .map(|m| m[1].to_string())
+        .filter(|r| !r.ends_with("_OFFSET")) // in_GS_OFFSET is TLS access, not a parameter
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}

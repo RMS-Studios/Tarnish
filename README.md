@@ -36,6 +36,31 @@ The first `decompile` compiles the x86 processor specs (about a minute, once).
 
 ## Use
 
+### Desktop app
+
+```powershell
+tarnish-gui [file]
+```
+
+Open a binary with **Open…** (Ctrl+O) or drop it on the window.
+
+- **Functions** (left): the program's own code first, library code after.
+  Unnamed functions show the source line their panics point at
+  (`sub_140002050  main.rs:76`). Ctrl+F filters; "Hide library" leaves just
+  the program.
+- **Code** (center): click any function name to jump to it; Back/Forward
+  (Alt+←/→) retrace your steps. "Rust lens" switches between Tarnish's Rust
+  view and the engine's plain C-style output. "Copy" copies the function.
+- **Details** (right): binary info and sections, `dyn` traits with clickable
+  implementations, and notes from loading.
+- **Ignore PDB** treats the next binary as stripped, to see what Tarnish
+  recovers without debug info.
+
+The engine runs on its own thread and stays loaded, so moving between
+functions is quick and the window never blocks.
+
+### Command line
+
 ```powershell
 tarnish info      <file>                 # format, rustc version, panic locations
 tarnish funcs     <file> [-f text]       # functions; unnamed ones show their source lines
@@ -100,7 +125,8 @@ locals.
 
 | Path | What |
 |---|---|
-| `crates/tarnish` | The CLI and all Rust-aware analysis. |
+| `crates/tarnish` | The library (`Session`) with all Rust-aware analysis, and the `tarnish` CLI. |
+| `crates/tarnish-gui` | The desktop app (egui). |
 | `crates/tarnish-engine` | Builds the engine, plus `cpp/shim.cc`, the C API Tarnish drives it through. |
 | `engine/decompiler` | The decompiler engine (C++), derived from Ghidra. See Credits. |
 | `engine/specs/x86` | x86 processor specifications for the engine. |

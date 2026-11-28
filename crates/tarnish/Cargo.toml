@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[lib]
+name = "tarnish"
+path = "src/lib.rs"
+
 [[bin]]
 name = "tarnish"
 path = "src/main.rs"
