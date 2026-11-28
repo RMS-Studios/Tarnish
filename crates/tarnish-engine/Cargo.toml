@@ -1,0 +1,12 @@
+[package]
+name = "tarnish-engine"
+description = "Tarnish's decompiler engine (derived from Ghidra's decompiler), built from source and wrapped for Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+links = "tarnish_engine"
+
+[dependencies]
+
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }

@@ -1,0 +1,8 @@
+[package]
+name = "stdref"
+description = "Pulls in a broad slice of std so Tarnish can learn its function signatures"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]

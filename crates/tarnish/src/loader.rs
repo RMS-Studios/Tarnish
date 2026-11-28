@@ -1,0 +1,437 @@
+//! Turns an executable on disk into what the engine needs: mapped sections,
+//! an architecture target, and a function list with names.
+
+use anyhow::{bail, Context, Result};
+use goblin::elf::program_header::{PF_W, PT_LOAD};
+use goblin::elf::sym::STT_FUNC;
+use goblin::Object;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+pub struct Section {
+    pub name: String,
+    pub addr: u64,
+    pub data: Vec<u8>,
+    pub readonly: bool,
+    pub exec: bool,
+}
+
+#[derive(Clone)]
+pub struct Function {
+    pub addr: u64,
+    /// End address (exclusive), when known from unwind data.
+    pub end: Option<u64>,
+    /// Demangled, hash-free name if we have one.
+    pub name: Option<String>,
+    pub mangled: Option<String>,
+    /// Earlier names, still accepted when looking a function up.
+    pub aliases: Vec<String>,
+}
+
+impl Function {
+    pub fn display_name(&self) -> String {
+        self.name.clone().unwrap_or_else(|| format!("sub_{:x}", self.addr))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceLang {
+    Rust,
+    Go,
+    Unknown,
+}
+
+pub struct Image {
+    pub path: PathBuf,
+    pub format: &'static str,
+    pub bits: u32,
+    pub target: String,
+    pub entry: u64,
+    pub sections: Vec<Section>,
+    pub functions: BTreeMap<u64, Function>,
+    pub symbol_source: String,
+    pub lang: SourceLang,
+    /// rustc commit hash found in embedded /rustc/<hash>/ paths.
+    pub rustc_commit: Option<String>,
+    pub pdb_path: Option<PathBuf>,
+    pub image_base: u64,
+}
+
+impl Image {
+    /// Reads mapped bytes (from a single section).
+    pub fn read_bytes(&self, addr: u64, len: usize) -> Option<&[u8]> {
+        let s = self.sections.iter().find(|s| addr >= s.addr && addr + len as u64 <= s.addr + s.data.len() as u64)?;
+        let o = (addr - s.addr) as usize;
+        Some(&s.data[o..o + len])
+    }
+
+    /// Reads a little-endian u64 from mapped memory.
+    pub fn read_u64(&self, addr: u64) -> Option<u64> {
+        let s = self.sections.iter().find(|s| addr >= s.addr && addr + 8 <= s.addr + s.data.len() as u64)?;
+        let o = (addr - s.addr) as usize;
+        Some(u64::from_le_bytes(s.data[o..o + 8].try_into().ok()?))
+    }
+
+    /// Gives a function a better name, keeping the old one as an alias.
+    pub fn rename(&mut self, addr: u64, name: String) {
+        if let Some(f) = self.functions.get_mut(&addr) {
+            if let Some(old) = f.name.replace(name) {
+                f.aliases.push(old);
+            }
+        }
+    }
+
+    pub fn load(path: &Path) -> Result<Image> {
+        let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+        let lang = detect_lang(&bytes);
+        let mut img = match Object::parse(&bytes).context("parsing executable")? {
+            Object::PE(pe) => load_pe(path, &bytes, &pe)?,
+            Object::Elf(elf) => load_elf(path, &bytes, &elf)?,
+            Object::Mach(_) => bail!("Mach-O isn't supported yet (PE and ELF only)"),
+            _ => bail!("unrecognized file format"),
+        };
+        img.lang = lang;
+        img.rustc_commit = rustc_commit(&bytes);
+        crate::disasm::discover(&mut img);
+        Ok(img)
+    }
+
+    /// Finds a function by hex address, exact name, mangled name, or a unique
+    /// substring of the name.
+    pub fn resolve(&self, query: &str) -> Result<&Function> {
+        let q = query.trim();
+        if let Some(hex) = q.strip_prefix("0x").or_else(|| q.strip_prefix("0X")) {
+            let addr = u64::from_str_radix(hex, 16).context("bad hex address")?;
+            return self
+                .functions
+                .get(&addr)
+                .with_context(|| format!("no known function starts at {addr:#x}"));
+        }
+        if let Some(rest) = q.strip_prefix("sub_") {
+            if let Ok(addr) = u64::from_str_radix(rest, 16) {
+                if let Some(f) = self.functions.get(&addr) {
+                    return Ok(f);
+                }
+            }
+        }
+        let exact: Vec<&Function> = self
+            .functions
+            .values()
+            .filter(|f| f.name.as_deref() == Some(q) || f.mangled.as_deref() == Some(q) || f.aliases.iter().any(|a| a == q))
+            .collect();
+        if exact.len() == 1 {
+            return Ok(exact[0]);
+        }
+        let partial: Vec<&Function> = if exact.is_empty() {
+            self.functions
+                .values()
+                .filter(|f| f.name.as_deref().map_or(false, |n| n.contains(q)) || f.aliases.iter().any(|a| a.contains(q)))
+                .collect()
+        } else {
+            exact
+        };
+        match partial.len() {
+            0 => bail!("no function matches `{q}` (try `tarnish funcs <file> -f {q}`)"),
+            1 => Ok(partial[0]),
+            n => {
+                let mut msg = format!("`{q}` matches {n} functions, be more specific:\n");
+                for f in partial.iter().take(15) {
+                    msg += &format!("  {:#x}  {}\n", f.addr, f.display_name());
+                }
+                if n > 15 {
+                    msg += "  ...\n";
+                }
+                bail!(msg)
+            }
+        }
+    }
+}
+
+fn add_name(funcs: &mut BTreeMap<u64, Function>, addr: u64, raw: &str) {
+    if addr == 0 || raw.is_empty() {
+        return;
+    }
+    let (name, mangled) = demangle(raw);
+    let f = funcs.entry(addr).or_insert(Function { addr, end: None, name: None, mangled: None, aliases: vec![] });
+    // Prefer the first real name; don't let a later alias overwrite it.
+    if f.name.is_none() {
+        f.name = Some(name);
+        f.mangled = mangled;
+    }
+}
+
+/// Returns (display name, original mangled name if it was mangled).
+pub fn demangle(raw: &str) -> (String, Option<String>) {
+    // MSVC prefixes some Rust symbols with an underscore-less form; rustc-demangle
+    // handles both legacy (_ZN...E) and v0 (_R...) manglings.
+    match rustc_demangle::try_demangle(raw) {
+        Ok(d) => (format!("{d:#}"), Some(raw.to_string())),
+        Err(_) => (raw.to_string(), None),
+    }
+}
+
+/// Set by --no-pdb: behave as if no PDB exists (to test stripped-binary paths).
+pub static IGNORE_PDB: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Finds the 40-hex-digit commit in /rustc/<hash>/library/... panic paths.
+fn rustc_commit(bytes: &[u8]) -> Option<String> {
+    let needle = b"/rustc/";
+    let mut i = 0;
+    while let Some(p) = bytes[i..].windows(needle.len()).position(|w| w == needle) {
+        let s = i + p + needle.len();
+        if let Some(h) = bytes.get(s..s + 40) {
+            if h.iter().all(|c| c.is_ascii_hexdigit()) {
+                return Some(String::from_utf8_lossy(h).into_owned());
+            }
+        }
+        i = s;
+    }
+    None
+}
+
+fn detect_lang(bytes: &[u8]) -> SourceLang {
+    let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+    if has(b"/rustc/") || has(b"\\rustc\\") || has(b"rust_panic") {
+        SourceLang::Rust
+    } else if has(b"Go build ID") || has(b"go:buildid") || has(b"runtime.gopanic") {
+        SourceLang::Go
+    } else {
+        SourceLang::Unknown
+    }
+}
+
+fn load_pe(path: &Path, bytes: &[u8], pe: &goblin::pe::PE) -> Result<Image> {
+    use goblin::pe::header::{COFF_MACHINE_X86, COFF_MACHINE_X86_64};
+    use goblin::pe::section_table::{IMAGE_SCN_MEM_EXECUTE, IMAGE_SCN_MEM_WRITE};
+
+    let machine = pe.header.coff_header.machine;
+    let (bits, target) = match machine {
+        COFF_MACHINE_X86_64 => (64, "x86:LE:64:default:windows"),
+        COFF_MACHINE_X86 => (32, "x86:LE:32:default:windows"),
+        m => bail!("PE machine type {m:#x} isn't supported yet (x86/x64 only)"),
+    };
+    let base = pe.image_base as u64;
+
+    let mut sections = Vec::new();
+    for s in &pe.sections {
+        let start = s.pointer_to_raw_data as usize;
+        let raw_len = s.size_of_raw_data as usize;
+        let vsize = if s.virtual_size == 0 { s.size_of_raw_data } else { s.virtual_size } as usize;
+        let mut data = vec![0u8; vsize];
+        if start < bytes.len() {
+            let n = raw_len.min(vsize).min(bytes.len() - start);
+            data[..n].copy_from_slice(&bytes[start..start + n]);
+        }
+        sections.push(Section {
+            name: s.name().unwrap_or("?").to_string(),
+            addr: base + s.virtual_address as u64,
+            data,
+            readonly: s.characteristics & IMAGE_SCN_MEM_WRITE == 0,
+            exec: s.characteristics & IMAGE_SCN_MEM_EXECUTE != 0,
+        });
+    }
+
+    // The import address table sits in read-only .rdata, but on disk its
+    // slots hold RVAs of import names; the loader patches in real addresses
+    // at runtime. Split it out as writable so the decompiler doesn't fold
+    // those RVAs into call targets.
+    let iat = pe
+        .header
+        .optional_header
+        .and_then(|o| o.data_directories.get_import_address_table().copied())
+        .filter(|d| d.size > 0);
+    if let Some(d) = iat {
+        let (lo, hi) = (base + d.virtual_address as u64, base + d.virtual_address as u64 + d.size as u64);
+        if let Some(k) = sections.iter().position(|s| lo >= s.addr && hi <= s.addr + s.data.len() as u64) {
+            let s = sections.remove(k);
+            let (a, b) = ((lo - s.addr) as usize, (hi - s.addr) as usize);
+            let piece = |name: String, addr: u64, data: &[u8], readonly: bool| Section {
+                name,
+                addr,
+                data: data.to_vec(),
+                readonly,
+                exec: s.exec,
+            };
+            let mut parts = vec![];
+            if a > 0 {
+                parts.push(piece(s.name.clone(), s.addr, &s.data[..a], s.readonly));
+            }
+            parts.push(piece(".idata$iat".into(), lo, &s.data[a..b], false));
+            if b < s.data.len() {
+                parts.push(piece(s.name.clone(), hi, &s.data[b..], s.readonly));
+            }
+            for (i, p) in parts.into_iter().enumerate() {
+                sections.insert(k + i, p);
+            }
+        }
+    }
+
+    let mut functions = BTreeMap::new();
+    // x64 PEs list every non-leaf function in .pdata, which gives us function
+    // starts even when the binary is stripped.
+    if let Some(ex) = &pe.exception_data {
+        for rf in ex.functions().flatten() {
+            let addr = base + rf.begin_address as u64;
+            let end = base + rf.end_address as u64;
+            let f = functions.entry(addr).or_insert(Function { addr, end: None, name: None, mangled: None, aliases: vec![] });
+            f.end = Some(f.end.map_or(end, |e: u64| e.max(end)));
+        }
+    }
+
+    let mut sources = vec![];
+    let entry = base + pe.entry as u64;
+    add_name(&mut functions, entry, "entry");
+
+    if !pe.exports.is_empty() {
+        sources.push(format!("{} exports", pe.exports.len()));
+    }
+    for e in &pe.exports {
+        if let Some(n) = e.name {
+            add_name(&mut functions, base + e.rva as u64, n);
+        }
+    }
+
+    let pdb_path = if IGNORE_PDB.load(std::sync::atomic::Ordering::Relaxed) { None } else { find_pdb(path, pe) };
+    match &pdb_path {
+        Some(pdb_path) => match read_pdb(pdb_path, base) {
+            Ok(syms) => {
+                sources.push(format!("{} PDB symbols", syms.len()));
+                for (addr, name) in syms {
+                    add_name(&mut functions, addr, &name);
+                }
+            }
+            Err(e) => sources.push(format!("PDB unreadable: {e}")),
+        },
+        None => sources.push("no PDB".into()),
+    }
+
+    Ok(Image {
+        path: path.to_path_buf(),
+        format: "PE",
+        bits,
+        target: target.into(),
+        entry,
+        sections,
+        functions,
+        symbol_source: sources.join(", "),
+        lang: SourceLang::Unknown,
+        rustc_commit: None,
+        pdb_path,
+        image_base: base,
+    })
+}
+
+fn find_pdb(exe: &Path, pe: &goblin::pe::PE) -> Option<PathBuf> {
+    // Next to the exe first (the common case for something you built or copied),
+    // then the absolute path baked into the debug directory.
+    let beside = exe.with_extension("pdb");
+    if beside.exists() {
+        return Some(beside);
+    }
+    let cv = pe.debug_data.as_ref()?.codeview_pdb70_debug_info.as_ref()?;
+    let raw = cv.filename.split(|&b| b == 0).next()?;
+    let p = PathBuf::from(String::from_utf8_lossy(raw).to_string());
+    if p.exists() {
+        return Some(p);
+    }
+    let named = exe.with_file_name(p.file_name()?);
+    named.exists().then_some(named)
+}
+
+fn read_pdb(path: &Path, base: u64) -> Result<Vec<(u64, String)>> {
+    use pdb::FallibleIterator;
+    let file = std::fs::File::open(path)?;
+    let mut pdb = pdb::PDB::open(file)?;
+    let globals = pdb.global_symbols()?;
+    let map = pdb.address_map()?;
+    let mut out = Vec::new();
+
+    // Per-module procedure records cover every function with debug info,
+    // including Rust's internal (non-exported) ones. Their names are already
+    // demangled by rustc, e.g. `rusty::area`.
+    let dbi = pdb.debug_information()?;
+    let mut modules = dbi.modules()?;
+    while let Some(module) = modules.next()? {
+        let Some(info) = pdb.module_info(&module)? else { continue };
+        let mut syms = info.symbols()?;
+        while let Some(sym) = syms.next()? {
+            if let Ok(pdb::SymbolData::Procedure(p)) = sym.parse() {
+                if let Some(rva) = p.offset.to_rva(&map) {
+                    out.push((base + rva.0 as u64, p.name.to_string().into_owned()));
+                }
+            }
+        }
+    }
+
+    let mut it = globals.iter();
+    while let Some(sym) = it.next()? {
+        if let Ok(pdb::SymbolData::Public(p)) = sym.parse() {
+            if !p.function {
+                continue;
+            }
+            if let Some(rva) = p.offset.to_rva(&map) {
+                out.push((base + rva.0 as u64, p.name.to_string().into_owned()));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn load_elf(path: &Path, bytes: &[u8], elf: &goblin::elf::Elf) -> Result<Image> {
+    use goblin::elf::header::{EM_386, EM_X86_64};
+    let (bits, target) = match elf.header.e_machine {
+        EM_X86_64 => (64, "x86:LE:64:default:gcc"),
+        EM_386 => (32, "x86:LE:32:default:gcc"),
+        m => bail!("ELF machine {m} isn't supported yet (x86/x64 only)"),
+    };
+
+    let mut sections = Vec::new();
+    for (i, ph) in elf.program_headers.iter().enumerate() {
+        if ph.p_type != PT_LOAD || ph.p_memsz == 0 {
+            continue;
+        }
+        let mut data = vec![0u8; ph.p_memsz as usize];
+        let off = ph.p_offset as usize;
+        if off < bytes.len() {
+            let n = (ph.p_filesz as usize).min(data.len()).min(bytes.len() - off);
+            data[..n].copy_from_slice(&bytes[off..off + n]);
+        }
+        sections.push(Section {
+            name: format!("LOAD{i}"),
+            addr: ph.p_vaddr,
+            data,
+            readonly: ph.p_flags & PF_W == 0,
+            exec: ph.p_flags & 1 != 0,
+        });
+    }
+
+    let mut functions = BTreeMap::new();
+    let mut count = 0;
+    for (syms, strtab) in [(&elf.syms, &elf.strtab), (&elf.dynsyms, &elf.dynstrtab)] {
+        for s in syms.iter() {
+            if s.st_type() != STT_FUNC || s.st_value == 0 {
+                continue;
+            }
+            if let Some(n) = strtab.get_at(s.st_name) {
+                add_name(&mut functions, s.st_value, n);
+                count += 1;
+            }
+        }
+    }
+    add_name(&mut functions, elf.entry, "entry");
+
+    Ok(Image {
+        path: path.to_path_buf(),
+        format: "ELF",
+        bits,
+        target: target.into(),
+        entry: elf.entry,
+        sections,
+        functions,
+        symbol_source: format!("{count} ELF symbols"),
+        lang: SourceLang::Unknown,
+        rustc_commit: None,
+        pdb_path: None,
+        image_base: 0,
+    })
+}

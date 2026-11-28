@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = ["crates/tarnish-engine", "crates/tarnish", "samples/rusty", "samples/stdref"]
+default-members = ["crates/tarnish"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+# The C++ decompiler is painfully slow unoptimized, so always build it with -O
+# even in dev builds.
+[profile.dev.package.tarnish-engine]
+opt-level = 2
+debug = false
+
+[profile.release]
+debug = "line-tables-only"
+
+# Full type info in the sample's PDB, so Tarnish has ground truth to check
+# its Rust type recovery against.
+[profile.release.package.rusty]
+debug = "full"
+
+[profile.release.package.stdref]
+debug = "full"
+
+# What a shipped binary looks like: optimized, no PDB, no symbols.
+# Build with `cargo build --profile stripped -p rusty`.
+[profile.stripped]
+inherits = "release"
+debug = false
+strip = true

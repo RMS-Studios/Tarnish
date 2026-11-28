@@ -1,0 +1,20 @@
+[package]
+name = "tarnish"
+description = "A Rust-aware decompiler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "tarnish"
+path = "src/main.rs"
+
+[dependencies]
+tarnish-engine = { path = "../tarnish-engine" }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+goblin = "0.9"
+iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "instr_info"] }
+pdb = "0.8"
+regex = "1"
+rustc-demangle = "0.1"
