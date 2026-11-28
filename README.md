@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon/tarnish-128.png" alt="Tarnish" width="112"></p>
+
 # Tarnish
 
 A Rust-aware decompiler by RMS Studios.
@@ -143,6 +145,8 @@ locals.
 | `engine/specs/x86` | x86 processor specifications for the engine. |
 | `samples/rusty` | Test subject: enums, `Option`/`Result`, trait objects, panics. |
 | `samples/stdref` | Reference program that `tarnish sigs add` learns std signatures from. |
+| `assets/icon` | The Tarnish icon: `tarnish.svg` and the PNG / `.ico` files rendered from it. |
+| `tools/icongen` | Renders the icon files from the SVG (`cargo run -p icongen`). |
 
 ## Known gaps
 

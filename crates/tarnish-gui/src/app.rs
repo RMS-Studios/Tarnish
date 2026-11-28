@@ -47,6 +47,7 @@ pub struct App {
     tab: Tab,
     shot: Option<ShotPlan>,
     shot_frames: u32,
+    logo: Option<egui::TextureHandle>,
 }
 
 impl App {
@@ -74,6 +75,7 @@ impl App {
             tab: Tab::Info,
             shot,
             shot_frames: 0,
+            logo: load_logo(&cc.egui_ctx),
         };
         if let Some(t) = app.shot.as_ref().and_then(|s| s.tab.as_deref()) {
             app.tab = match t {
@@ -196,6 +198,9 @@ impl App {
 
     fn toolbar(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
+            if let Some(logo) = &self.logo {
+                ui.add(egui::Image::new((logo.id(), egui::vec2(20.0, 20.0))));
+            }
             ui.label(RichText::new("Tarnish").strong().size(16.0).color(ACCENT));
             ui.separator();
             if ui.button("Open…").on_hover_text("Open a binary (Ctrl+O). You can also drop a file on the window.").clicked() {
@@ -566,6 +571,14 @@ fn color(k: Kind) -> Color32 {
         Kind::Variant => Color32::from_rgb(86, 156, 214),
         Kind::Macro => Color32::from_rgb(200, 160, 255),
     }
+}
+
+/// The app icon as a texture, for the toolbar.
+fn load_logo(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let img = image::load_from_memory(include_bytes!("../../../assets/icon/tarnish-64.png")).ok()?.to_rgba8();
+    let size = [img.width() as usize, img.height() as usize];
+    let color = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+    Some(ctx.load_texture("tarnish-logo", color, egui::TextureOptions::LINEAR))
 }
 
 fn style(ctx: &egui::Context) {

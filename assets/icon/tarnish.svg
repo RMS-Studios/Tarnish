@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Tarnish icon: a silver hex plate with teal patina creeping in from the
+       lower right, and a bold T struck into the face. Source of truth for
+       every icon size; regenerate with `cargo run -p icongen`. -->
+  <defs>
+    <linearGradient id="metal" x1="0.2" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#F2F5F6"/>
+      <stop offset="0.38" stop-color="#C3CCD0"/>
+      <stop offset="0.72" stop-color="#8F9DA2"/>
+      <stop offset="1" stop-color="#5D6B70"/>
+    </linearGradient>
+    <radialGradient id="patina" cx="0.88" cy="0.92" r="0.78">
+      <stop offset="0" stop-color="#1F8A74" stop-opacity="1"/>
+      <stop offset="0.3" stop-color="#36A28A" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#5DB8A3" stop-opacity="0.6"/>
+      <stop offset="0.8" stop-color="#7EC4B4" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#7EC4B4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#1B2427" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="glyph" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#26343A"/>
+      <stop offset="1" stop-color="#121A1D"/>
+    </linearGradient>
+  </defs>
+
+  <!-- dark rim, so the plate holds its shape on light backgrounds -->
+  <path d="M128 22 L220 75 L220 181 L128 234 L36 181 L36 75 Z"
+        fill="#27333A" stroke="#27333A" stroke-width="32" stroke-linejoin="round"/>
+
+  <!-- plate: pointy-top hexagon with rounded corners (stroke-linejoin) -->
+  <path d="M128 22 L220 75 L220 181 L128 234 L36 181 L36 75 Z"
+        fill="url(#metal)" stroke="url(#metal)" stroke-width="22" stroke-linejoin="round"/>
+  <path d="M128 22 L220 75 L220 181 L128 234 L36 181 L36 75 Z"
+        fill="url(#patina)" stroke="url(#patina)" stroke-width="22" stroke-linejoin="round"/>
+
+  <!-- patina flecks -->
+  <circle cx="186" cy="150" r="7" fill="#2E9580" opacity="0.55"/>
+  <circle cx="160" cy="200" r="5" fill="#2E9580" opacity="0.5"/>
+  <circle cx="203" cy="118" r="4" fill="#3FA58F" opacity="0.45"/>
+
+  <!-- bevel: light top rim, dark bottom rim -->
+  <path d="M128 36 L208 82 L208 174 L128 220 L48 174 L48 82 Z"
+        fill="none" stroke="url(#edge)" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- the T, struck in: a soft highlight below it, then the glyph -->
+  <path d="M80 80 H176 V110 H143 V188 H113 V110 H80 Z"
+        fill="#FFFFFF" opacity="0.35" transform="translate(0 4)" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M80 80 H176 V110 H143 V188 H113 V110 H80 Z"
+        fill="url(#glyph)" stroke="url(#glyph)" stroke-width="6" stroke-linejoin="round"/>
+</svg>

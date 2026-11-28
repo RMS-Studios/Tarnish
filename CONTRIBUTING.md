@@ -69,6 +69,7 @@ recovers from a stripped binary even when the PDB is next to it.
 | Desktop app | `crates/tarnish-gui/src/` |
 | The C API into the engine | `crates/tarnish-engine/cpp/shim.cc`, `src/lib.rs` |
 | The decompiler engine itself | `engine/decompiler/` (see below) |
+| The icon | `assets/icon/tarnish.svg`, then `cargo run -p icongen -- --preview sheet.png` to regenerate the PNGs and `.ico` and see every size |
 
 ## Before you open a pull request
 

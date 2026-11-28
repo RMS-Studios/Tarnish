@@ -1,0 +1,10 @@
+[package]
+name = "icongen"
+description = "Renders assets/icon/tarnish.svg into the PNG and .ico files the apps embed"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ico = "0.6.0"
+resvg = "0.50.0"

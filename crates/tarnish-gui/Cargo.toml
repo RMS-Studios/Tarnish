@@ -16,3 +16,6 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 rfd = "0.18.0"
 tarnish = { path = "../tarnish" }
 tarnish-engine = { path = "../tarnish-engine" }
+
+[build-dependencies]
+embed-resource = "3.0.12"

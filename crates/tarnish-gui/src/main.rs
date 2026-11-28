@@ -46,6 +46,10 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("Tarnish")
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon/tarnish-256.png"))
+                    .expect("bundled icon is a valid PNG"),
+            )
             .with_inner_size([1400.0, 860.0])
             .with_min_inner_size([800.0, 500.0])
             .with_drag_and_drop(true),

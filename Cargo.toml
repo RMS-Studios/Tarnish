@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/tarnish-engine", "crates/tarnish", "crates/tarnish-gui", "samples/rusty", "samples/stdref"]
+members = ["crates/tarnish-engine", "crates/tarnish", "crates/tarnish-gui", "samples/rusty", "samples/stdref", "tools/icongen"]
 default-members = ["crates/tarnish", "crates/tarnish-gui"]
 
 [workspace.package]
