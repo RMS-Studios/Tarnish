@@ -63,6 +63,10 @@ pub struct Image {
     pub go_args: BTreeMap<u64, u32>,
     /// Go only: address of the function table header.
     pub go_pcheader: Option<u64>,
+    /// Global variables from the symbol table: (address, name, size).
+    pub data_symbols: Vec<(u64, String, u32)>,
+    /// Go only: DWARF debug info, when the binary wasn't built with `-w`.
+    pub go_dwarf: Option<crate::godwarf::GoDwarf>,
 }
 
 impl Image {
@@ -216,6 +220,13 @@ fn apply_go_table(img: &mut Image, bytes: &[u8]) {
     };
     let n = t.funcs.len();
     img.go_pcheader = Some(t.addr);
+    // --no-pdb means "as if stripped", so it hides DWARF too.
+    if !IGNORE_PDB.load(std::sync::atomic::Ordering::Relaxed) {
+        img.go_dwarf = crate::godwarf::GoDwarf::parse(&crate::godwarf::sections(bytes));
+        if let Some(d) = &img.go_dwarf {
+            img.symbol_source += &format!(", DWARF for {} functions", d.funcs.len());
+        }
+    }
     for g in t.funcs {
         let f = img.functions.entry(g.addr).or_insert(Function { addr: g.addr, end: None, name: None, mangled: None, aliases: vec![] });
         if let Some(old) = f.name.replace(g.name) {
@@ -382,6 +393,11 @@ fn load_pe(path: &Path, bytes: &[u8], pe: &goblin::pe::PE) -> Result<Image> {
         }
     }
 
+    let data_symbols = coff_data_symbols(bytes, pe, &sections);
+    if !data_symbols.is_empty() {
+        sources.push(format!("{} COFF data symbols", data_symbols.len()));
+    }
+
     let pdb_path = if IGNORE_PDB.load(std::sync::atomic::Ordering::Relaxed) { None } else { find_pdb(path, pe) };
     match &pdb_path {
         Some(pdb_path) => match read_pdb(pdb_path, base) {
@@ -413,7 +429,53 @@ fn load_pe(path: &Path, bytes: &[u8], pe: &goblin::pe::PE) -> Result<Image> {
         go_lines: BTreeMap::new(),
         go_args: BTreeMap::new(),
         go_pcheader: None,
+        data_symbols,
+        go_dwarf: None,
     })
+}
+
+/// Global variables from a PE's COFF symbol table, which MinGW and Go (unless
+/// built with `-s`) keep. COFF records no sizes; see `sized`.
+fn coff_data_symbols(bytes: &[u8], pe: &goblin::pe::PE, sections: &[Section]) -> Vec<(u64, String, u32)> {
+    let ch = &pe.header.coff_header;
+    let (Ok(Some(table)), Ok(Some(strtab))) = (ch.symbols(bytes), ch.strings(bytes)) else { return vec![] };
+    let base = pe.image_base as u64;
+    let mut syms: Vec<(u64, String)> = vec![];
+    for (_, _, sym) in table.iter() {
+        // External or static symbols defined in a section.
+        if sym.section_number <= 0 || !matches!(sym.storage_class, 2 | 3) {
+            continue;
+        }
+        let Some(sec) = pe.sections.get(sym.section_number as usize - 1) else { continue };
+        let addr = base + sec.virtual_address as u64 + sym.value as u64;
+        let Ok(name) = sym.name(&strtab) else { continue };
+        let in_data = sections.iter().any(|s| !s.exec && addr >= s.addr && addr < s.addr + s.data.len() as u64);
+        if in_data && is_variable_name(name) {
+            syms.push((addr, name.to_string()));
+        }
+    }
+    sized(syms)
+}
+
+/// Section markers (`.data`, `runtime.data`) and Go's linker-generated
+/// symbols (`go:...`, `type:...`) aren't variables.
+fn is_variable_name(n: &str) -> bool {
+    // Go's linker marks section bounds with runtime.<section> / runtime.e<section>.
+    const MARKERS: &[&str] = &[
+        "rodata", "types", "noptrdata", "data", "bss", "noptrbss", "text", "gcdata", "gcbss", "covctrs", "end",
+        "pclntab", "gofunc", "itablink", "typelink", "symtab", "noptrbss",
+    ];
+    let marker = n.strip_prefix("runtime.").is_some_and(|r| MARKERS.contains(&r) || MARKERS.contains(&r.strip_prefix('e').unwrap_or("")));
+    !n.is_empty() && !marker && !n.starts_with('.') && !n.starts_with("go:") && !n.starts_with("type:")
+}
+
+/// Sizes symbols by the distance to the next one, at most 64 bytes: enough
+/// for strings, slices and interfaces without swallowing neighbours.
+fn sized(mut syms: Vec<(u64, String)>) -> Vec<(u64, String, u32)> {
+    syms.sort();
+    syms.dedup_by_key(|s| s.0);
+    let next: Vec<u64> = syms.iter().skip(1).map(|s| s.0).chain(std::iter::once(u64::MAX)).collect();
+    syms.into_iter().zip(next).map(|((a, n), nx)| (a, n, (nx - a).clamp(1, 64) as u32)).collect()
 }
 
 fn find_pdb(exe: &Path, pe: &goblin::pe::PE) -> Option<PathBuf> {
@@ -514,6 +576,14 @@ fn load_elf(path: &Path, bytes: &[u8], elf: &goblin::elf::Elf) -> Result<Image> 
         }
     }
     add_name(&mut functions, elf.entry, "entry");
+    let mut data_symbols = vec![];
+    for s in elf.syms.iter() {
+        if s.st_type() == goblin::elf::sym::STT_OBJECT && s.st_value != 0 {
+            if let Some(n) = elf.strtab.get_at(s.st_name).filter(|n| is_variable_name(n)) {
+                data_symbols.push((s.st_value, n.to_string(), s.st_size.clamp(1, 64) as u32));
+            }
+        }
+    }
 
     Ok(Image {
         path: path.to_path_buf(),
@@ -532,5 +602,7 @@ fn load_elf(path: &Path, bytes: &[u8], elf: &goblin::elf::Elf) -> Result<Image> 
         go_lines: BTreeMap::new(),
         go_args: BTreeMap::new(),
         go_pcheader: None,
+        data_symbols,
+        go_dwarf: None,
     })
 }

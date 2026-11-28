@@ -114,7 +114,64 @@ func port() string {
 	return "8080"
 }
 
+// String concatenation calls runtime.concatstring*.
+//
+//go:noinline
+func greet(name string) string {
+	return "hello, " + name + "!"
+}
+
+// append and make([]int, ...) go through runtime.growslice / makeslice.
+//
+//go:noinline
+func squares(n int) []int {
+	out := make([]int, 0, 2)
+	for i := 0; i < n; i++ {
+		out = append(out, i*i)
+	}
+	return out
+}
+
+// Map reads, comma-ok reads and deletes.
+//
+//go:noinline
+func bump(m map[string]int, k string) (int, bool) {
+	m[k]++
+	v, ok := m["total"]
+	delete(m, "old")
+	return v, ok
+}
+
+// Channels and a goroutine.
+//
+//go:noinline
+func pipeline(n int) int {
+	c := make(chan int, n)
+	go func() {
+		for i := 0; i < n; i++ {
+			c <- i
+		}
+		close(c)
+	}()
+	t := 0
+	for v := range c {
+		t += v
+	}
+	return t
+}
+
+//go:noinline
+func mustPositive(x int) int {
+	if x < 0 {
+		panic("negative")
+	}
+	return x
+}
+
 func main() {
+	m := map[string]int{"total": 1}
+	v, ok := bump(m, "a")
+	fmt.Println(greet("gopher"), squares(4), v, ok, pipeline(4), mustPositive(3))
 	xs := []int{3, 1, 4, 1, 5}
 	q, r := divmod(sum(xs), 3)
 	w, err := firstWord("  hello gopher ")

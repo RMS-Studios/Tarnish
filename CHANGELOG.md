@@ -18,6 +18,11 @@ Tarnish now decompiles Go as well as Rust.
 - Go's runtime panics and stack-growth check are marked as never returning, so function bodies no longer come out as one big loop.
 - A Go lens: drops the stack-check boilerplate, prints Go-style signatures (`func main.divmod(param_1 int64, param_2 int64) (undef8, undef8)`), multiple results as `return a, b;`, string arguments as literals, and type descriptors and itabs by name (`itab(main.Rect, main.Shape)`, `new(int)`, `&"rect"`).
 - The desktop app sorts a Go program's own packages first, shows each function's source line, and switches to a "Go lens" toggle.
+- Reads Go's DWARF when it's there (plain `go build` keeps it): real parameter and result names and types, like `func main.describe(s main.Shape) string`, with field access on strings, slices and interfaces (`xs.len`, `s.tab->Hash`).
+- Without DWARF, results are counted from how callers use them, including float results, so `totalArea` returns `float64` and `divmod` returns two values.
+- Runtime calls read as Go: `make(map[string]int)`, `&m[k]`, `delete(m, k)`, `make(chan int, n)`, `c <- v`, `close(c)`, `go f()`, `a + b`, `panic("negative")`; in stripped binaries a string variable shows as `unsafe.String(ptr, len)`.
+- Global variables are named from the symbol table when there is one (`main.ErrEmpty`), for Go and other binaries that keep COFF or ELF symbols.
+- Write-barrier blocks and argument spills are hidden; closures show their context pointer as `closure`; `nil` and `""` print as such.
 
 ## Tarnish d71ff28 (2026-11-28)
 

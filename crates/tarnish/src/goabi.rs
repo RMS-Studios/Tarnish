@@ -128,15 +128,92 @@ fn by_size(insns: &[iced_x86::Instruction], size: u32) -> Vec<Arg> {
     (0..ni).map(Arg::Int).chain((0..nf).map(Arg::Float)).collect()
 }
 
-/// `<sig>` XML locking these argument registers, leaving the results inferred.
-pub fn signature(args: &[Arg]) -> String {
+/// Result registers, judged from callers: Go treats every register as
+/// clobbered by a call, so a caller that reads RAX, RBX, ... or X0, X1, ...
+/// right after the call, before writing it, is reading a result. Results are
+/// assigned in order, so the highest register read gives the count.
+pub fn results(img: &Image) -> BTreeMap<u64, Vec<Arg>> {
+    let mut ints: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut floats: BTreeMap<u64, usize> = BTreeMap::new();
+    for f in img.functions.values() {
+        if !img.go_args.contains_key(&f.addr) {
+            continue;
+        }
+        for (callee, after) in crate::disasm::calls(img, f) {
+            let Some(name) = img.functions.get(&callee).and_then(|c| c.name.as_deref()) else { continue };
+            if crate::session::go_noreturn(name) || !img.go_args.contains_key(&callee) {
+                continue;
+            }
+            for (k, &r) in INT_REGS_X86.iter().enumerate() {
+                if crate::disasm::read_after_call(&after, r).is_some() {
+                    let e = ints.entry(callee).or_default();
+                    *e = (*e).max(k + 1);
+                }
+            }
+            // read_after_call compares full registers; X0's is ZMM0.
+            for (k, r) in [Register::ZMM0, Register::ZMM1, Register::ZMM2, Register::ZMM3].into_iter().enumerate() {
+                if crate::disasm::read_after_call(&after, r).is_some() {
+                    let e = floats.entry(callee).or_default();
+                    *e = (*e).max(k + 1);
+                }
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    for addr in ints.keys().chain(floats.keys()) {
+        let (ni, nf) = (ints.get(addr).copied().unwrap_or(0), floats.get(addr).copied().unwrap_or(0));
+        out.insert(*addr, (0..ni).map(Arg::Int).chain((0..nf).map(Arg::Float)).collect());
+    }
+    out
+}
+
+fn type_of(a: Arg) -> &'static str {
+    match a {
+        Arg::Int(_) => "undef8",
+        Arg::Float(_) => "f64",
+    }
+}
+
+/// Closures (`main.counter.func1`) get their captured variables through a
+/// context pointer in RDX, outside the argument registers.
+pub fn is_closure(name: &str) -> bool {
+    name.rsplit('.').next().is_some_and(|last| last.strip_prefix("func").is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())))
+}
+
+/// `<sig>` XML locking these argument registers, and the results when known.
+pub fn signature(args: &[Arg], results: Option<&[Arg]>, closure: bool) -> String {
     let mut x = String::from("<sig>");
+    if let Some(res) = results.filter(|r| !r.is_empty()) {
+        x += &ret_xml(res);
+    }
+    if closure {
+        x += r#"<param name="closure" regs="RDX"><type name="" metatype="ptr" size="8"><typeref name="undef8"/></type></param>"#;
+    }
     for (k, a) in args.iter().enumerate() {
-        let ty = match a {
-            Arg::Int(_) => "undef8",
-            Arg::Float(_) => "f64",
-        };
-        x += &format!(r#"<param name="param_{}" regs="{}"><typeref name="{ty}"/></param>"#, k + 1, a.reg());
+        x += &format!(r#"<param name="param_{}" regs="{}"><typeref name="{}"/></param>"#, k + 1, a.reg(), type_of(*a));
     }
     x + "</sig>"
+}
+
+/// One result: its register. Several: a tuple type `results(undef8, float64)` whose
+/// fields sit in consecutive words, joined from the registers (the engine
+/// wants the highest-offset piece first).
+fn ret_xml(res: &[Arg]) -> String {
+    if let [one] = res {
+        return format!(r#"<ret regs="{}"><typeref name="{}"/></ret>"#, one.reg(), type_of(*one));
+    }
+    let names: Vec<&str> = res.iter().map(|a| if type_of(*a) == "f64" { "float64" } else { "undef8" }).collect();
+    let fields: String = res
+        .iter()
+        .enumerate()
+        .map(|(k, a)| format!(r#"<field name="{k}" offset="{}"><typeref name="{}"/></field>"#, k * 8, type_of(*a)))
+        .collect();
+    let regs: Vec<String> = res.iter().rev().map(|a| a.reg()).collect();
+    format!(
+ // The engine names variables after a type's first letter: `rVar2`.
+        r#"<ret regs="{}"><type name="results({})" metatype="struct" size="{}" alignment="8">{fields}</type></ret>"#,
+        regs.join(","),
+        names.join(", "),
+        res.len() * 8
+    )
 }

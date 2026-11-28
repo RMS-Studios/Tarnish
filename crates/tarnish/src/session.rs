@@ -152,6 +152,9 @@ impl Session {
             *c += 1;
             d.add_symbol(f.addr, &unique);
         }
+        for (addr, name, size) in &img.data_symbols {
+            d.add_data_symbol(*addr, name, *size);
+        }
         if let Err(e) = d.init(&spec_dir, &img.target) {
             bail!("engine init failed: {e}");
         }
@@ -163,7 +166,7 @@ impl Session {
             None => HashMap::new(),
         };
         if img.lang == SourceLang::Go {
-            apply_go_signatures(&img, &mut d);
+            apply_go_signatures(&img, &mut d, &mut notes);
         } else if rust.is_none() && !plain {
             apply_pair_returns(&img, &mut d);
         }
@@ -369,15 +372,42 @@ fn apply_pair_returns(img: &Image, d: &mut Decompiler) {
 /// whose slow path calls `runtime.morestack` and jumps back to the top;
 /// panics end with a trap. Without marking those, the engine treats both as
 /// returning and the function body comes out as one big loop.
-fn apply_go_signatures(img: &Image, d: &mut Decompiler) {
+fn apply_go_signatures(img: &Image, d: &mut Decompiler, notes: &mut Vec<String>) {
     // The register ABI is amd64 only; 386 passes everything on the stack.
     let args = if img.bits == 64 { crate::goabi::arguments(img) } else { Default::default() };
+    let results = if img.bits == 64 { crate::goabi::results(img) } else { Default::default() };
+    // With DWARF: exact names and types. The types must be defined before
+    // any signature that uses them, so build every signature first.
+    let mut exact: HashMap<u64, String> = HashMap::new();
+    if let (Some(dw), true) = (&img.go_dwarf, img.bits == 64) {
+        let mut b = crate::godwarf::Builder::new(dw);
+        for (addr, func) in &dw.funcs {
+            // Assembly functions have DWARF entries without parameters; an
+            // empty signature from them would hide their real arguments.
+            if img.go_lines.get(addr).is_some_and(|(file, _)| file.ends_with(".s")) {
+                continue;
+            }
+            if let Some(x) = b.signature(func, crate::goabi::is_closure(&func.name)) {
+                exact.insert(*addr, x);
+            }
+        }
+        let defined = d.define_types(&format!("<types>\n{}</types>", b.defs));
+        if let Err(e) = defined {
+            notes.push(format!("couldn't use the DWARF types ({e}); arguments come from register use instead"));
+            exact.clear();
+        }
+    }
     for f in img.functions.values() {
         let Some(n) = f.name.as_deref() else { continue };
         if go_noreturn(n) {
             let _ = d.set_signature(f.addr, r#"<sig noreturn="true"/>"#);
+        } else if n.starts_with("runtime.gcWriteBarrier") {
+            // Takes nothing; returns in R11 a buffer the caller stores pointers into.
+            let _ = d.set_signature(f.addr, r#"<sig><ret regs="R11"><type name="" metatype="ptr" size="8"><typeref name="undef8"/></type></ret></sig>"#);
+        } else if let Some(x) = exact.get(&f.addr).filter(|x| d.set_signature(f.addr, x).is_ok()) {
+            let _ = x;
         } else if let Some(a) = args.get(&f.addr) {
-            let _ = d.set_signature(f.addr, &crate::goabi::signature(a));
+            let _ = d.set_signature(f.addr, &crate::goabi::signature(a, results.get(&f.addr).map(Vec::as_slice), crate::goabi::is_closure(n)));
         }
     }
 }

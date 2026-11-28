@@ -122,6 +122,12 @@ struct Ctx {
   TarnishLoadImage *image = new TarnishLoadImage();  // owned until init hands it over
   TarnishArchitecture *arch = nullptr;
   std::vector<std::pair<uint8, std::string>> symbols;
+  struct DataSym {
+    uint8 addr;
+    std::string name;
+    int4 size;
+  };
+  std::vector<DataSym> data_symbols;
   std::ostringstream errs;
 };
 
@@ -165,6 +171,13 @@ void tarnish_add_symbol(void *p, uint64_t addr, const char *name) {
   ctx->symbols.emplace_back(addr, name);
 }
 
+// Names a global variable (size in bytes), so reads of it print by name
+// instead of as uRam00014018a680.
+void tarnish_add_data_symbol(void *p, uint64_t addr, const char *name, uint32_t size) {
+  Ctx *ctx = (Ctx *)p;
+  ctx->data_symbols.push_back({addr, name, (int4)size});
+}
+
 // target is a Ghidra language id plus compiler, e.g. "x86:LE:64:default:windows".
 // Returns 0 on success; on failure *err gets a message (free with tarnish_free_string).
 int tarnish_init(void *p, const char *spec_dir, const char *target, char **err) {
@@ -198,6 +211,20 @@ int tarnish_init(void *p, const char *spec_dir, const char *target, char **err) 
       if (global->findFunction(a) == nullptr) global->addFunction(a, sym.second);
     }
     ctx->symbols.clear();
+    AddrSpace *data = ctx->arch->getDefaultDataSpace();
+    for (auto &d : ctx->data_symbols) {
+      Address a(data, d.addr);
+      int4 sz = d.size;
+      Datatype *t = (sz == 1 || sz == 2 || sz == 4 || sz == 8)
+                        ? ctx->arch->types->getBase(sz, TYPE_UNKNOWN)
+                        : ctx->arch->types->getTypeArray(sz, ctx->arch->types->getBase(1, TYPE_UNKNOWN));
+      try {
+        global->addSymbol(d.name, t, a, Address());
+      } catch (LowlevelError &) {
+        // overlapping or otherwise unplaceable: leave it unnamed
+      }
+    }
+    ctx->data_symbols.clear();
     return 0;
   } catch (LowlevelError &e) {
     *err = dup_string(e.explain + "\n" + ctx->errs.str());

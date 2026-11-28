@@ -12,6 +12,7 @@ extern "C" {
     fn tarnish_destroy(ctx: *mut c_void);
     fn tarnish_add_section(ctx: *mut c_void, addr: u64, data: *const u8, len: usize, readonly: c_int);
     fn tarnish_add_symbol(ctx: *mut c_void, addr: u64, name: *const c_char);
+    fn tarnish_add_data_symbol(ctx: *mut c_void, addr: u64, name: *const c_char, size: u32);
     fn tarnish_init(ctx: *mut c_void, spec_dir: *const c_char, target: *const c_char, err: *mut *mut c_char) -> c_int;
     fn tarnish_define_types(ctx: *mut c_void, xml: *const c_char, err: *mut *mut c_char) -> c_int;
     fn tarnish_set_signature(ctx: *mut c_void, addr: u64, xml: *const c_char, err: *mut *mut c_char) -> c_int;
@@ -42,6 +43,12 @@ impl Decompiler {
     pub fn add_symbol(&mut self, addr: u64, name: &str) {
         let name = CString::new(name.replace('\0', "")).unwrap();
         unsafe { tarnish_add_symbol(self.ctx, addr, name.as_ptr()) }
+    }
+
+    /// Name a global variable of `size` bytes. Call before `init`.
+    pub fn add_data_symbol(&mut self, addr: u64, name: &str, size: u32) {
+        let name = CString::new(name.replace('\0', "")).unwrap();
+        unsafe { tarnish_add_data_symbol(self.ctx, addr, name.as_ptr(), size.max(1)) }
     }
 
     /// `target` is a Ghidra language id with compiler, e.g. `x86:LE:64:default:windows`.

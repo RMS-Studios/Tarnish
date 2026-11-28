@@ -7,6 +7,8 @@
 pub mod build_info;
 pub mod disasm;
 pub mod goabi;
+pub mod godwarf;
+pub mod goidioms;
 pub mod golens;
 pub mod gopclntab;
 pub mod gotypes;

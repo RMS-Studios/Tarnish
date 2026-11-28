@@ -40,6 +40,10 @@ if (*param_1 == 0)                               if (matches!(param_1, Circle))
 
 ![Decompiling a stripped Rust binary](assets/screenshots/stripped.png)
 
+**Go.** A type switch over an interface: parameter names and types from DWARF, the itab compared against by name, and string literals.
+
+![Decompiling a Go type switch](assets/screenshots/go.png)
+
 ## Quick start
 
 Needs Rust (MSVC toolchain on Windows) and a C++ compiler (Visual Studio
@@ -181,8 +185,23 @@ Global flags: `--no-pdb` treats a binary as stripped even if its PDB exists;
 
 ### Go
 
-Go needs no debug info for most of this: the runtime itself depends on the
-tables Tarnish reads, so they survive `-ldflags="-s -w"`.
+Most of this needs no debug info: the runtime itself depends on the tables
+Tarnish reads, so they survive `-ldflags="-s -w"`. When the binary does keep
+its DWARF (plain `go build` does), Tarnish uses that too.
+
+```go
+// with DWARF
+func main.firstWord(s string) (string, error)
+  rVar3[0] = strings.TrimSpace(s);
+  ...
+  rVar4[1].data = main.ErrEmpty[1];
+  rVar4[1].tab = main.ErrEmpty[0];
+  return "", rVar4[1];
+
+// stripped
+func main.greet(param_1 undef8, param_2 undef8) (undef8, undef8)
+  rVar1 = "hello, " + unsafe.String(param_1, param_2) + "!";
+```
 
 - **Function table** (`gopclntab.rs`). `runtime.pclntab` gives every function
   its name, exact bounds and source file and line, on Windows and Linux, for
@@ -190,7 +209,14 @@ tables Tarnish reads, so they survive `-ldflags="-s -w"`.
 - **Register ABI** (`goabi.rs`). Go 1.17+ passes arguments in RAX, RBX, RCX,
   RDI, RSI, R8-R11 and X0-X14. Before growing its stack, every function spills
   its argument registers in order; Tarnish reads that spill to lock each
-  function's exact inputs, so calls show their arguments.
+  function's exact inputs, so calls show their arguments. Results come from
+  the callers: Go clobbers every register on a call, so whatever a caller
+  reads right after one (RAX, RBX, ... or X0, ...) is a result. Closures get
+  their context pointer (RDX) as `closure`.
+- **DWARF** (`godwarf.rs`), when present: real parameter and result names and
+  types (`func main.describe(s main.Shape) string`), Go's structs for
+  strings, slices and interfaces (`xs.len`, `s.tab->Hash`), and global
+  variables by name from the symbol table (`main.ErrEmpty`).
 - **Runtime control flow.** `runtime.morestack` and the panic functions are
   marked as never returning, so the stack check and bounds checks don't turn
   bodies into loops.
@@ -198,10 +224,13 @@ tables Tarnish reads, so they survive `-ldflags="-s -w"`.
   addresses of types and itabs print as `type(main.Circle)` and
   `itab(main.Rect, main.Shape)`, which makes type switches and interface
   conversions readable.
-- **The Go lens** (`golens.rs`): no stack-check boilerplate, Go signatures
-  (`func main.divmod(param_1 int64, param_2 int64) (undef8, undef8)`),
-  `return a, b;`, string arguments as literals (`fmt.Sprintf("%s r=%g", ...)`),
-  `new(T)`, and static strings as `&"rect"`.
+- **The Go lens** (`golens.rs`): no stack-check or write-barrier
+  boilerplate, Go signatures, `return a, b;`, string literals
+  (`fmt.Sprintf("%s r=%g", ...)`, `key = "total"`), `nil` and `""`, static
+  strings as `&"rect"`, and runtime calls as the Go they came from
+  (`goidioms.rs`): `make(map[string]int)`, `&m[k]`, `delete(m, k)`,
+  `make(chan int, n)`, `c <- v`, `close(c)`, `go f()`, `a + b`, `new(T)`,
+  `panic("negative")`.
 
 ### The Rust lens
 
@@ -235,9 +264,10 @@ locals.
 - The LLVM-signature check only covers the function being decompiled.
 - `dyn` calls are rewritten for the two shapes seen so far.
 - The lens is text-based; it only rewrites shapes it fully recognises.
-- Go: result types aren't known, so results show as `undef8` words, and a
-  float result can show as the integer register. DWARF (present in
-  non-stripped Go binaries) isn't read yet.
+- Go without DWARF: result *types* aren't known (results show as `undef8`
+  words, counted from how callers use them), and a result nobody reads is
+  missed. `append` still shows as `runtime.growslice`.
+- Go assembly functions keep inferred arguments; their DWARF lists none.
 - Go on 32-bit x86 gets names and source lines but not argument recovery
   (it passes arguments on the stack).
 

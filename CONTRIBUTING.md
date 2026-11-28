@@ -71,7 +71,9 @@ recovers from a stripped binary even when the PDB is next to it.
 | Library signatures for stripped binaries | `sigs.rs` |
 | Panic locations, string literals | `rdata.rs` |
 | Rewriting output into Rust (the lens) | `rustify.rs` |
-| Go: function table, register ABI, type descriptors, the Go lens | `gopclntab.rs`, `goabi.rs`, `gotypes.rs`, `golens.rs` |
+| Go: function table, register ABI, type descriptors | `gopclntab.rs`, `goabi.rs`, `gotypes.rs` |
+| Go: DWARF names and types | `godwarf.rs` |
+| Go: the lens, and runtime calls rewritten as Go | `golens.rs`, `goidioms.rs` |
 | Opening a binary and decompiling (shared by CLI and GUI) | `session.rs` |
 | Command line | `crates/tarnish/src/main.rs` |
 | Desktop app | `crates/tarnish-gui/src/` |

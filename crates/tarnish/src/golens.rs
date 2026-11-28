@@ -23,14 +23,17 @@ pub struct GoLens<'a> {
 }
 
 static NEWOBJ: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"runtime\.newobject\(type\(([^()]+)\)\)").unwrap());
+static TUPLE_FIELD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(rVar\d+)\.(\d+)\b").unwrap());
+static TUPLE_TYPE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bresults\(").unwrap());
 static HEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b0x[0-9a-f]{6,16}\b").unwrap());
 static STR_ARG: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"([(,]\s*)(0x[0-9a-f]{6,16}),\s*(0x[0-9a-f]+|\d+)(\s*[,)])").unwrap());
+    LazyLock::new(|| Regex::new(r"([(,]\s*|return )(0x[0-9a-f]{6,16}),\s*(0x[0-9a-f]+|\d+)(\s*[,);])").unwrap());
 static PART: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(\w+)\._(\d+)_8_\b").unwrap());
 static PART_ASSIGN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(\w+)\[(\d+)\] = (.+);$").unwrap());
 static RETURN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s*)return (\w+);$").unwrap());
-static DECL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s+(?:\[\d+\])?[\w *]+?\**(\w+)( \[\d+\])?;$").unwrap());
-static SPILL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(\w+Stack[0-9a-f]{16}) = param_\d+;$").unwrap());
+// A declaration: any type spelling (`internal/abi.ITab *`, `(string, error)`), then the name.
+static DECL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s+[^=;\s][^=;]*?[ *](\w+)( \[\d+\])?;$").unwrap());
+static SPILL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(\w+Stack[0-9a-f]{16}) = (?:\([\w .*/]+\))?([A-Za-z_]\w*(?:\.\w+)?);$").unwrap());
 static WIDE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s+)undef1 (\w+) \[(\d+)\];$").unwrap());
 
 /// Engine type names (Rust-style core types) -> Go's.
@@ -50,8 +53,19 @@ const TYPES: &[(&str, &str)] = &[
 impl GoLens<'_> {
     pub fn apply(&self, c: &str) -> String {
         let mut lines = join_wrapped(c);
+        // The engine sometimes wraps a long call so that `;` sits alone.
+        let mut joined: Vec<String> = Vec::with_capacity(lines.len());
+        for l in lines {
+            match joined.last_mut() {
+                Some(prev) if l.trim() == ";" => prev.push(';'),
+                _ => joined.push(l),
+            }
+        }
+        lines = joined;
         lines = drop_stack_check(lines);
+        lines = drop_write_barriers(lines);
         lines = drop_unused_spills(lines);
+        lines = self.string_fields(lines);
         for l in lines.iter_mut() {
             *l = l.replace("unaff_R14", "g");
             *l = go_types(l);
@@ -59,6 +73,11 @@ impl GoLens<'_> {
             *l = self.constants(l);
             *l = NEWOBJ.replace_all(l, "new($1)").into_owned();
             *l = PART.replace_all(l, |m: &Captures| format!("{}[{}]", &m[1], m[2].parse::<u32>().unwrap() / 8)).into_owned();
+            // Result tuples (`results(string, error)`, see goabi and godwarf): `rVar2.1` -> `rVar2[1]`.
+            *l = TUPLE_FIELD.replace_all(l, "$1[$2]").into_owned();
+            *l = TUPLE_TYPE.replace_all(l, "(").into_owned();
+            *l = go_names(l);
+            *l = crate::goidioms::rewrite(l);
             if let Some(m) = WIDE.captures(l) {
                 let n: usize = m[3].parse().unwrap();
                 if n.is_multiple_of(8) {
@@ -67,6 +86,10 @@ impl GoLens<'_> {
             }
         }
         lines = multi_returns(lines);
+        // Merged returns can now hold string pairs: `return 0x1400a90d5, 4;`.
+        for l in lines.iter_mut().filter(|l| l.trim_start().starts_with("return ")) {
+            *l = self.strings(l);
+        }
         lines = drop_unused_decls(lines);
         signature(&mut lines);
         let mut out = lines.join("\n");
@@ -77,7 +100,7 @@ impl GoLens<'_> {
     /// `0xADDR, LEN` argument pairs whose bytes are text: Go passes a string
     /// as pointer and length, with no NUL terminator to find it by.
     fn strings(&self, l: &str) -> String {
-        if !l.contains('(') {
+        if !l.contains('(') && !l.contains("return ") {
             return l.to_string();
         }
         STR_ARG
@@ -122,6 +145,34 @@ impl GoLens<'_> {
         self.literal(ptr, len as usize).map(|lit| format!("&{lit}"))
     }
 
+    /// `s.len = 5; s.str = (uint8 *)0x1400aa1ba;` (either order) -> `s = "total";`
+    fn string_fields(&self, lines: Vec<String>) -> Vec<String> {
+        static LEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s*)(\w+)\.len = (0x[0-9a-f]+|\d+);$").unwrap());
+        static PTR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s*)(\w+)\.str = (?:\(uint8 \*\)|\(u8 \*\))?(0x[0-9a-f]+);$").unwrap());
+        let num = |s: &str| if let Some(h) = s.strip_prefix("0x") { u64::from_str_radix(h, 16).ok() } else { s.parse().ok() };
+        let mut out: Vec<String> = Vec::with_capacity(lines.len());
+        let mut i = 0;
+        while i < lines.len() {
+            if i + 1 < lines.len() {
+                let (a, b) = (&lines[i], &lines[i + 1]);
+                let pair = match (LEN.captures(a), PTR.captures(b), PTR.captures(a), LEN.captures(b)) {
+                    (Some(l), Some(p), _, _) | (_, _, Some(p), Some(l)) if l[2] == p[2] => Some((l[1].to_string(), l[2].to_string(), num(&l[3]), num(&p[3]))),
+                    _ => None,
+                };
+                if let Some((indent, var, Some(n), Some(addr))) = pair {
+                    if let Some(lit) = (n > 0 && n <= 4096).then(|| self.literal(addr, n as usize)).flatten() {
+                        out.push(format!("{indent}{var} = {lit};"));
+                        i += 2;
+                        continue;
+                    }
+                }
+            }
+            out.push(lines[i].clone());
+            i += 1;
+        }
+        out
+    }
+
     fn constants(&self, l: &str) -> String {
         let Some(t) = self.types else { return l.to_string() };
         HEX.replace_all(l, |m: &Captures| {
@@ -132,6 +183,35 @@ impl GoLens<'_> {
         })
         .into_owned()
     }
+}
+
+/// Engine spellings of Go things, made Go-like again:
+/// - variables of slice type are named after its first character: `[Var4` -> `slVar4`
+/// - Go's map header struct `map<string,int> *` -> `map[string]int`
+/// - zero values `(string)ZEXT816(0)` -> `""`, `(error)ZEXT816(0)` -> `nil`
+/// - null pointers `(internal/abi.ITab *)0x0` -> `nil`
+fn go_names(l: &str) -> String {
+    static SLICE_VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[Var(\d+)").unwrap());
+    static MAP_PTR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bmap<([^<>,]+),([^<>]+)> \*(\)?)").unwrap());
+    static MAP_PTR_GO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\*map<([^<>,]+),([^<>]+)>").unwrap());
+    static ZERO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\(([^()]+)\)ZEXT\d+\(0\)").unwrap());
+    static NIL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\([^()]*\*\)0x0\b").unwrap());
+    let l = SLICE_VAR.replace_all(l, "slVar$1");
+    let l = NIL.replace_all(&l, "nil");
+    // In a cast `(map<K,V> *)` no space follows; in a declaration one does.
+    let l = MAP_PTR.replace_all(&l, |m: &Captures| format!("map[{}]{}{}", &m[1], &m[2], if m[3].is_empty() { " " } else { ")" }));
+    let l = MAP_PTR_GO.replace_all(&l, "map[$1]$2");
+    ZERO.replace_all(&l, |m: &Captures| {
+        let t = m[1].trim();
+        if t == "string" {
+            "\"\"".to_string()
+        } else if t == "error" || t.starts_with('*') || t.ends_with('*') || t.starts_with("[]") || t.starts_with("interface") || t.contains('.') {
+            "nil".to_string()
+        } else {
+            "0".to_string()
+        }
+    })
+    .into_owned()
 }
 
 fn go_types(l: &str) -> String {
@@ -147,12 +227,41 @@ fn drop_stack_check(lines: Vec<String>) -> Vec<String> {
         let l = lines[i].trim();
         if l.starts_with("if (") && l.contains("unaff_R14 + 0x10") && l.ends_with('{') {
             let mut j = i + 1;
-            while j < lines.len() && lines[j].trim().starts_with("/*") {
+            // Comments, and the argument spills that go with the stack check.
+            while j < lines.len() && (lines[j].trim().starts_with("/*") || SPILL.is_match(&lines[j])) {
                 j += 1;
             }
             if j + 1 < lines.len() && lines[j].trim().starts_with("runtime.morestack") && lines[j + 1].trim() == "}" {
                 i = j + 2;
                 continue;
+            }
+        }
+        out.push(lines[i].clone());
+        i += 1;
+    }
+    out
+}
+
+/// Removes the garbage collector's write barrier: `if (runtime.writeBarrier
+/// ...) { ... runtime.gcWriteBarrier2() ... }`. It records pointer stores
+/// for the GC; the store itself follows the block.
+fn drop_write_barriers(lines: Vec<String>) -> Vec<String> {
+    let mut out = Vec::with_capacity(lines.len());
+    let mut i = 0;
+    while i < lines.len() {
+        let t = lines[i].trim();
+        if t.starts_with("if (") && t.contains("runtime.writeBarrier") && t.ends_with('{') {
+            let indent = lines[i].len() - lines[i].trim_start().len();
+            let close = (i + 1..lines.len()).find(|&j| {
+                let l = &lines[j];
+                l.trim() == "}" && l.len() - l.trim_start().len() == indent
+            });
+            if let Some(j) = close {
+                let body = &lines[i + 1..j];
+                if body.iter().any(|l| l.contains("gcWriteBarrier")) && body.iter().all(|l| !l.contains("return") && !l.trim().starts_with("if")) {
+                    i = j + 1;
+                    continue;
+                }
             }
         }
         out.push(lines[i].clone());
@@ -170,8 +279,12 @@ fn drop_unused_spills(lines: Vec<String>) -> Vec<String> {
     for l in &lines {
         if let Some(m) = SPILL.captures(l) {
             let slot = m[1].to_string();
-            let param = l.trim().rsplit(' ').next().unwrap().trim_end_matches(';').to_string();
-            if count_assign(&text, &slot) == 1 && count_assign(&text, &param) == 0 {
+            let param = m[2].to_string();
+            let base = param.split('.').next().unwrap_or(&param).to_string();
+            if count_word(&text, &slot) <= 2 {
+                // Written and never read: drop it (the declaration goes later).
+                subst.push((slot, String::new()));
+            } else if count_assign(&text, &slot) == 1 && count_assign(&text, &param) == 0 && count_assign_any(&text, &base) == 0 {
                 subst.push((slot, param));
             }
         }
@@ -180,9 +293,9 @@ fn drop_unused_spills(lines: Vec<String>) -> Vec<String> {
         .into_iter()
         .filter(|l| !SPILL.captures(l).is_some_and(|m| subst.iter().any(|(s, _)| *s == m[1])))
         // ...and the slot's own declaration.
-        .filter(|l| !DECL.captures(l).is_some_and(|m| subst.iter().any(|(s, _)| *s == m[1])))
+        .filter(|l| !DECL.captures(l).is_some_and(|m| subst.iter().any(|(s, p)| *s == m[1] && !p.is_empty())))
         .map(|mut l| {
-            for (s, p) in &subst {
+            for (s, p) in subst.iter().filter(|(_, p)| !p.is_empty()) {
                 if l.contains(s.as_str()) {
                     l = Regex::new(&format!(r"\b{s}\b")).unwrap().replace_all(&l, p.as_str()).into_owned();
                 }
@@ -190,6 +303,11 @@ fn drop_unused_spills(lines: Vec<String>) -> Vec<String> {
             l
         })
         .collect()
+}
+
+/// Assignments to a variable or any of its fields (`s = `, `s.len = `).
+fn count_assign_any(text: &str, w: &str) -> usize {
+    Regex::new(&format!(r"(?m)^\s*{}(\.\w+)* = ", regex::escape(w))).unwrap().find_iter(text).count()
 }
 
 fn count_assign(text: &str, w: &str) -> usize {
@@ -224,8 +342,50 @@ fn drop_unused_decls(lines: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-/// `r[1] = b; r[0] = a; return r;` -> `return a, b;`
+/// `r[1] = b; r[0] = a; return r;` -> `return a, b;`. When only some words
+/// are set right before the return (`r[3] = 0; r[2] = 0; return r;`), the
+/// others still hold what `r` had: `return r[0], r[1], 0, 0;`.
 fn multi_returns(lines: Vec<String>) -> Vec<String> {
+    static TUPLE_DECL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*\(([^()]*)\) (\w+);$").unwrap());
+    static ARRAY_DECL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*\[(\d+)\]undef8 (\w+);$").unwrap());
+    let mut width: std::collections::HashMap<String, usize> = Default::default();
+    for l in &lines {
+        if let Some(m) = TUPLE_DECL.captures(l) {
+            width.insert(m[2].to_string(), m[1].split(',').count());
+        } else if let Some(m) = ARRAY_DECL.captures(l) {
+            width.insert(m[2].to_string(), m[1].parse().unwrap_or(0));
+        }
+    }
+    let mut out: Vec<String> = Vec::with_capacity(lines.len());
+    for l in lines {
+        if let Some(m) = RETURN.captures(&l) {
+            if let Some(&n) = width.get(&m[2]) {
+                let var = m[2].to_string();
+                let mut vals: Vec<String> = (0..n).map(|i| format!("{var}[{i}]")).collect();
+                while let Some(p) = out.last().and_then(|prev| PART_ASSIGN.captures(prev)).filter(|p| p[1] == var) {
+                    let i: usize = p[2].parse().unwrap();
+                    if i >= n || vals[i] != format!("{var}[{i}]") {
+                        break;
+                    }
+                    vals[i] = p[3].to_string();
+                    out.pop();
+                }
+                // Every word unchanged: just `return r;`.
+                if vals.iter().enumerate().all(|(i, v)| *v == format!("{var}[{i}]")) {
+                    out.push(l);
+                    continue;
+                }
+                out.push(format!("{}return {};", &m[1], vals.join(", ")));
+                continue;
+            }
+        }
+        out.push(l);
+    }
+    multi_returns_untyped(out)
+}
+
+/// The same for tuples whose width isn't declared: only complete sets.
+fn multi_returns_untyped(lines: Vec<String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::with_capacity(lines.len());
     for l in lines {
         if let Some(m) = RETURN.captures(&l) {
@@ -330,6 +490,15 @@ mod tests {
     fn rewrites_go_shapes() {
         let c = "\nundef1  [16] main.divmod(i64 param_1,i64 param_2)\n\n{\n  i64 iVar1;\n  i64 unaff_R14;\n  undef1 auVar2 [16];\n  i64 iStack0000000000000008;\n  \n  iStack0000000000000008 = param_1;\n  if (&stack0x00000000 <= *(undef1 **)(unaff_R14 + 0x10)) {\n                    /* WARNING: Subroutine does not return */\n    runtime.morestack_noctxt();\n  }\n  iVar1 = param_1 / param_2;\n  auVar2._8_8_ = param_1 % param_2;\n  auVar2._0_8_ = iVar1;\n  return auVar2;\n}\n";
         let mut lines = join_wrapped(c);
+        // The engine sometimes wraps a long call so that `;` sits alone.
+        let mut joined: Vec<String> = Vec::with_capacity(lines.len());
+        for l in lines {
+            match joined.last_mut() {
+                Some(prev) if l.trim() == ";" => prev.push(';'),
+                _ => joined.push(l),
+            }
+        }
+        lines = joined;
         lines = drop_stack_check(lines);
         lines = drop_unused_spills(lines);
         for l in lines.iter_mut() {
