@@ -28,10 +28,14 @@ if (*param_1 == 0)                               if (matches!(param_1, Circle))
 Needs Rust (MSVC toolchain on Windows) and a C++ compiler (Visual Studio
 Build Tools with the C++ workload). Everything else is in this repository.
 
-Double-click **`Tarnish.cmd`**, or run it from a terminal. It builds a release
-copy (a few minutes the first time) and asks whether you want the desktop app
-or the command line. Skip the question with `Tarnish.cmd gui [file]` or
-`Tarnish.cmd cli <command>`.
+Double-click **`Tarnish.cmd`**, or run it from a terminal. It asks whether you
+want the desktop app or the command line and starts the existing build right
+away. It only compiles if there's no build yet (a few minutes, once) or when
+you press **B** / run `Tarnish.cmd build`; the menu tells you when the source
+has changed since the last build. Skip the question with `Tarnish.cmd gui
+[file]` or `Tarnish.cmd cli <command>`.
+
+Release downloads come precompiled and never build anything.
 
 ## Releases and updates
 

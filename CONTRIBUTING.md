@@ -23,8 +23,10 @@ The first build compiles the C++ engine and takes a few minutes; after that
 builds are quick. The first decompile also compiles the x86 processor specs
 (about a minute, once).
 
-To just use Tarnish, double-click **`Tarnish.cmd`**: it builds a release copy
-and asks whether you want the desktop app or the command line.
+To just use Tarnish, double-click **`Tarnish.cmd`**: it asks whether you want
+the desktop app or the command line and starts the existing release build
+immediately. It builds only the first time, or when you press **B** (or run
+`Tarnish.cmd build`) after changing the code.
 
 ### VS Code
 
