@@ -176,7 +176,9 @@ Global flags: `--no-pdb` treats a binary as stripped even if its PDB exists;
   they are found as call and tail-jump targets.
 - **Pair returns from call sites.** If a caller reads RDX right after a call,
   the callee returns a Rust scalar pair. This recovers `Some(x)`'s payload
-  with no debug info at all: `return (1, uVar1);`.
+  with no debug info at all, and when every return is `(0, _)` or `(1, x)`
+  the lens calls it what it is: `fn sub_140001260(..) -> Option<u32>`,
+  `return Some(uVar1);`, `return None;`.
 - **Panic locations** (`rdata.rs`). Every possible panic embeds
   `Location { file, line, col }`, so unnamed functions are tied to the
   program's own source: `sub_140002050  [src\main.rs:76]`.
@@ -230,7 +232,10 @@ func main.greet(param_1 undef8, param_2 undef8) (undef8, undef8)
   strings as `&"rect"`, and runtime calls as the Go they came from
   (`goidioms.rs`): `make(map[string]int)`, `&m[k]`, `delete(m, k)`,
   `make(chan int, n)`, `c <- v`, `close(c)`, `go f()`, `a + b`, `new(T)`,
-  `panic("negative")`.
+  `any(x)`, `panic("negative")`, and `growslice(..) /* append */`.
+- **Interface method calls** by name when the variable's interface type is
+  known: `(*(code *)s.tab->Fun[0])(s.data)` becomes `s.Area()`, with method
+  names read from the interface's runtime type descriptor.
 
 ### The Rust lens
 
@@ -238,7 +243,11 @@ func main.greet(param_1 undef8, param_2 undef8) (undef8, undef8)
 enum constructors (`return Some(x)`, `__ret = Ok(v)`), `matches!` tag checks,
 union fields re-mapped to the variant a branch has established, tuples, `dyn`
 method calls, `fn name(param: &T) -> R` signatures, and readable names for
-locals.
+locals. `rustidioms.rs` turns standard-library calls back into Rust: panics
+become `panic!("attempt to divide by zero"); // src\main.rs:76:5` (also
+bounds checks, `unwrap`, overflow and slice errors, which are marked as never
+returning so the trap after them disappears), allocation reads `alloc(size,
+align)` / `dealloc(..)`, and printing reads `print!(...)`.
 
 ## Layout
 
@@ -257,8 +266,10 @@ locals.
 
 ## Known gaps
 
-- Stripped binaries get pair returns but not full enum *types* yet: the output
-  says `(u32, u32)` where the source had `Option<i32>`.
+- Stripped binaries: `Option` is inferred from `(0|1, value)` returns, but
+  other enum *types* aren't recovered yet, and callers still see the pair.
+- `print!`/`println!` show as `print!(...)`: the format arguments are built
+  on the stack and not reassembled yet.
 - Niche enums whose payload is a whole struct (`Err(String)`) still show bytes
   through the wrong variant inside the `else` branch.
 - The LLVM-signature check only covers the function being decompiled.
@@ -266,7 +277,9 @@ locals.
 - The lens is text-based; it only rewrites shapes it fully recognises.
 - Go without DWARF: result *types* aren't known (results show as `undef8`
   words, counted from how callers use them), and a result nobody reads is
-  missed. `append` still shows as `runtime.growslice`.
+  missed. `append` shows as `growslice(...) /* append */` followed by the store.
+- Go interface calls are named only with DWARF (the interface type has to be
+  known); a method's result isn't attached to the call yet.
 - Go assembly functions keep inferred arguments; their DWARF lists none.
 - Go on 32-bit x86 gets names and source lines but not argument recovery
   (it passes arguments on the stack).

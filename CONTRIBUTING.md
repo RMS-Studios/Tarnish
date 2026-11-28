@@ -70,7 +70,7 @@ recovers from a stripped binary even when the PDB is next to it.
 | Trait objects and vtables | `vtables.rs` |
 | Library signatures for stripped binaries | `sigs.rs` |
 | Panic locations, string literals | `rdata.rs` |
-| Rewriting output into Rust (the lens) | `rustify.rs` |
+| Rewriting output into Rust (the lens) | `rustify.rs`; standard-library calls (panics, alloc, print) in `rustidioms.rs` |
 | Go: function table, register ABI, type descriptors | `gopclntab.rs`, `goabi.rs`, `gotypes.rs` |
 | Go: DWARF names and types | `godwarf.rs` |
 | Go: the lens, and runtime calls rewritten as Go | `golens.rs`, `goidioms.rs` |

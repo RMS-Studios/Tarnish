@@ -167,8 +167,17 @@ impl Session {
         };
         if img.lang == SourceLang::Go {
             apply_go_signatures(&img, &mut d, &mut notes);
-        } else if rust.is_none() && !plain {
-            apply_pair_returns(&img, &mut d);
+        } else {
+            if rust.is_none() && !plain {
+                apply_pair_returns(&img, &mut d);
+            }
+            // Panics never return; otherwise the trap rustc puts after them
+            // shows up as `invalidInstructionException()`.
+            for f in img.functions.values() {
+                if f.name.as_deref().is_some_and(crate::rustidioms::is_noreturn) {
+                    let _ = d.set_signature(f.addr, r#"<sig noreturn="true"/>"#);
+                }
+            }
         }
         let layouts = rust.as_ref().map(RustInfo::enum_layouts).unwrap_or_default();
         let locs = rdata::locations(&img);

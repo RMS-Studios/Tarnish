@@ -137,6 +137,16 @@ impl<'a> Lens<'a> {
         deref_pointer_params(&mut lines);
         drop_unused_decls(&mut lines);
         self.signature(&mut lines);
+        for l in lines.iter_mut() {
+            *l = crate::rustidioms::panics(l);
+        }
+        lines = crate::rustidioms::drop_noreturn_notes(lines, |l| l.starts_with("panic!("));
+        lines = crate::rustidioms::runtime_calls(lines);
+        if crate::rustidioms::option_returns(&mut lines) {
+            if let Some(at) = lines.iter().position(|l| l.starts_with("fn ")) {
+                lines.insert(at, "// tarnish: Option inferred from (0|1, value) returns".into());
+            }
+        }
         // Where each dyn call can land, just above the signature.
         if let Some(at) = lines.iter().position(|l| l.starts_with("fn ")) {
             for (k, n) in dyn_notes.into_iter().enumerate() {

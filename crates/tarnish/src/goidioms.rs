@@ -20,6 +20,9 @@
 //! | `closechan(c)`                         | `close(c)`              |
 //! | `newproc(f)`                           | `go f()`                |
 //! | `gopanic(type(T), &v)`                 | `panic(v)`              |
+//! | `growslice(p, newLen, oldCap, n, type(T))` | `growslice([]T, p, newLen, oldCap)` (an `append`) |
+//! | `convT64(x)`, `convTstring(s)`, ...    | `any(x)`                |
+//! | `mallocgc*(size, type(T), ...)`        | `new(T)`                |
 
 use regex::Regex;
 use std::sync::LazyLock;
@@ -28,7 +31,10 @@ use std::sync::LazyLock;
 pub fn rewrite(line: &str) -> String {
     static MAKEMAP_SMALL: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"\((map\[[^()]*\][^()]*)\)runtime\.makemap_small\(\)").unwrap());
+    static MALLOC: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"runtime\.mallocgc\w*\((?:0x[0-9a-f]+|\d+),(?:\([^()]*\))?type\(([^()]+(?:\([^()]*\))?[^()]*)\),(?:true|false|1|0)\)").unwrap());
     let mut l = MAKEMAP_SMALL.replace_all(line, "make($1)").into_owned();
+    l = MALLOC.replace_all(&l, "new($1)").into_owned();
     for _ in 0..8 {
         let Some((start, name, args, end)) = find_call(&l) else { break };
         let Some(new) = render(name, &args) else {
@@ -70,6 +76,15 @@ const NAMES: &[&str] = &[
     "closechan",
     "newproc",
     "gopanic",
+    "growslice",
+    "convT64",
+    "convT32",
+    "convT16",
+    "convTstring",
+    "convTslice",
+    "convT",
+    "convTnoptr",
+    "makemap_small",
 ];
 
 /// The first `runtime.<known>(...)` call: (start, name, top-level args, end after `)`).
@@ -250,6 +265,15 @@ fn render(name: &str, args: &[String]) -> Option<String> {
         }
         "closechan" => format!("close({})", a.first()?),
         "newproc" => format!("go {}()", a.first()?),
+        // The slice an `append` outgrew: the new element is stored right after.
+        "growslice" => {
+            let [p, len, cap, _, t] = a[..] else { return None };
+            format!("growslice([]{}, {p}, {len}, {cap}) /* append */", type_arg(t)?)
+        }
+        // Boxing a value into an interface's data word.
+        "convTstring" if a.len() == 2 => format!("any(unsafe.String({}, {}))", a[0], a[1]),
+        n if n.starts_with("convT") => format!("any({})", a.first()?),
+        "makemap_small" => "make(map)".to_string(),
         "gopanic" => {
             let [_, v] = a[..] else { return None };
             // `&"negative"`: the interface's data word points at a static string header.
@@ -275,10 +299,19 @@ mod tests {
         assert_eq!(rewrite("  c = runtime.makechan(type(chan int),n);"), "  c = make(chan int, n);");
         assert_eq!(rewrite("  runtime.chansend1(c,&v);"), "  c <- v;");
         assert_eq!(rewrite("  runtime.gopanic(type(string),&\"negative\");"), "  panic(\"negative\");");
-        assert_eq!(rewrite("  x = runtime.convT64(v);"), "  x = runtime.convT64(v);");
+        assert_eq!(rewrite("  runtime.memmove(a,b,n);"), "  runtime.memmove(a,b,n);");
         assert_eq!(rewrite("  x = runtime.makeslice(type(int),n,n);"), "  x = make([]int, n);");
         // Stripped: strings as pointer and length words.
         assert_eq!(rewrite("  r = runtime.concatstring3(0,\"hi \",p1,p2,\"!\");"), "  r = \"hi \" + unsafe.String(p1, p2) + \"!\";");
         assert_eq!(rewrite("  q = runtime.mapassign_faststr(type(map[string]int),m,p,n);"), "  q = &m[unsafe.String(p, n)];");
+        assert_eq!(rewrite("  u = runtime.convT64(x);"), "  u = any(x);");
+        assert_eq!(
+            rewrite("  f = (runtime.funcval *)runtime.mallocgcSmallScanNoHeaderSC3(0x18,(internal/abi.Type *)type(struct { F uintptr; X0 int }),true);"),
+            "  f = (runtime.funcval *)new(struct { F uintptr; X0 int });"
+        );
+        assert_eq!(
+            rewrite("  r = runtime.growslice(p,n,c,1,(internal/abi.Type *)type(int));"),
+            "  r = growslice([]int, p, n, c) /* append */;"
+        );
     }
 }

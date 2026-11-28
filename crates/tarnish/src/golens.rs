@@ -86,6 +86,8 @@ impl GoLens<'_> {
             }
         }
         lines = multi_returns(lines);
+        self.method_calls(&mut lines);
+        lines = crate::rustidioms::drop_noreturn_notes(lines, |l| l.starts_with("panic("));
         // Merged returns can now hold string pairs: `return 0x1400a90d5, 4;`.
         for l in lines.iter_mut().filter(|l| l.trim_start().starts_with("return ")) {
             *l = self.strings(l);
@@ -143,6 +145,51 @@ impl GoLens<'_> {
             return None;
         }
         self.literal(ptr, len as usize).map(|lit| format!("&{lit}"))
+    }
+
+    /// Interface method calls through the itab, when the variable's type is
+    /// known (DWARF): `(*(code *)s.tab->Fun[0])(s.data,x)` -> `s.Area(x)`.
+    fn method_calls(&self, lines: &mut [String]) {
+        static CALL: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"\(\*\(code \*\)(\w+)(->|\.)tab->Fun\[(\d+)\]\)\((\w+)(?:->|\.)data(,?)").unwrap()
+        });
+        static DECL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s+([^=;]+?) \*?(\w+);$").unwrap());
+        let Some(types) = self.types else { return };
+        // Variable -> declared type, from declarations and the signature.
+        let mut ty: std::collections::HashMap<String, String> = Default::default();
+        for l in lines.iter() {
+            if let Some(m) = DECL.captures(l) {
+                ty.insert(m[2].to_string(), m[1].trim_end_matches(" *").trim().to_string());
+            }
+            if l.starts_with("func ") {
+                if let (Some(o), Some(c)) = (l.find('('), l.find(')')) {
+                    for p in l[o + 1..c].split(", ") {
+                        if let Some((n, t)) = p.split_once(' ') {
+                            ty.insert(n.to_string(), t.trim_start_matches('*').to_string());
+                        }
+                    }
+                }
+            }
+        }
+        for l in lines.iter_mut() {
+            if !l.contains("->Fun[") {
+                continue;
+            }
+            *l = CALL
+                .replace_all(l, |m: &Captures| {
+                    let (var, slot) = (&m[1], m[3].parse::<usize>().unwrap_or(usize::MAX));
+                    let name = (m[1] == m[4])
+                        .then(|| ty.get(var))
+                        .flatten()
+                        .and_then(|t| types.interface_methods(self.img, t))
+                        .and_then(|ms| ms.get(slot));
+                    match name {
+                        Some(n) => format!("{var}.{n}("),
+                        None => m[0].to_string(),
+                    }
+                })
+                .into_owned();
+        }
     }
 
     /// `s.len = 5; s.str = (uint8 *)0x1400aa1ba;` (either order) -> `s = "total";`

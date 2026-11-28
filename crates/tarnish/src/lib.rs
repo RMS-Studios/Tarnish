@@ -15,6 +15,7 @@ pub mod gotypes;
 pub mod loader;
 pub mod pdbtypes;
 pub mod rdata;
+pub mod rustidioms;
 pub mod rustify;
 pub mod rusttypes;
 pub mod session;

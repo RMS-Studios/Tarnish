@@ -19,6 +19,8 @@ use crate::loader::Image;
 pub struct GoTypes {
     types: u64,
     etypes: u64,
+    /// Interface name -> method names in itab order (built on first use).
+    methods: std::sync::OnceLock<std::collections::HashMap<String, Vec<String>>>,
 }
 
 const KIND_MASK: u8 = 0x1f;
@@ -62,7 +64,7 @@ impl GoTypes {
             if !s.readonly || s.exec {
                 continue;
             }
-            let cand = GoTypes { types: a, etypes: s.addr + s.data.len() as u64 };
+            let cand = GoTypes { types: a, etypes: s.addr + s.data.len() as u64, methods: Default::default() };
             let score = (0..4096u64).filter(|i| cand.type_name(img, a + i * 8).is_some_and(|n| plausible(&n))).count();
             if score > best.as_ref().map_or(8, |b| b.0) {
                 best = Some((score, cand));
@@ -132,6 +134,48 @@ impl GoTypes {
             return None;
         }
         Some((self.type_name(img, ty)?, self.type_name(img, inter)?))
+    }
+
+    /// The methods of a named interface, in the order of its itabs' `Fun`
+    /// slots (sorted by name, as the runtime lays them out).
+    ///
+    /// `internal/abi.InterfaceType` is the 48-byte type header, a package
+    /// path name pointer, then `Methods []Imethod`; each `Imethod` is a name
+    /// offset and a type offset (32 bits each, relative to `types`).
+    pub fn interface_methods(&self, img: &Image, name: &str) -> Option<&[String]> {
+        let map = self.methods.get_or_init(|| {
+            let mut map = std::collections::HashMap::new();
+            let mut a = self.types;
+            while a + 80 <= self.etypes {
+                if img.read_bytes(a + 23, 1).is_some_and(|k| k[0] & KIND_MASK == KIND_INTERFACE) {
+                    if let (Some(n), Some(ms)) = (self.type_name(img, a).filter(|n| plausible(n)), self.imethods(img, a)) {
+                        if !ms.is_empty() {
+                            map.entry(n).or_insert(ms);
+                        }
+                    }
+                }
+                a += 8;
+            }
+            map
+        });
+        map.get(name).map(Vec::as_slice)
+    }
+
+    fn imethods(&self, img: &Image, iface: u64) -> Option<Vec<String>> {
+        let (ptr, len, cap) = (img.read_u64(iface + 56)?, img.read_u64(iface + 64)?, img.read_u64(iface + 72)?);
+        if len == 0 || len > 256 || cap != len || !self.in_types(ptr) {
+            return None;
+        }
+        let mut out = vec![];
+        for k in 0..len {
+            let b = img.read_bytes(ptr + k * 8, 4)?;
+            let off = i32::from_le_bytes(b.try_into().ok()?);
+            if off <= 0 {
+                return None;
+            }
+            out.push(self.name_at(img, self.types + off as u64)?);
+        }
+        Some(out)
     }
 
     /// A readable label for a constant address, if it's a type or an itab.

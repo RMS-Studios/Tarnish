@@ -23,6 +23,13 @@ Tarnish now decompiles Go as well as Rust.
 - Runtime calls read as Go: `make(map[string]int)`, `&m[k]`, `delete(m, k)`, `make(chan int, n)`, `c <- v`, `close(c)`, `go f()`, `a + b`, `panic("negative")`; in stripped binaries a string variable shows as `unsafe.String(ptr, len)`.
 - Global variables are named from the symbol table when there is one (`main.ErrEmpty`), for Go and other binaries that keep COFF or ELF symbols.
 - Write-barrier blocks and argument spills are hidden; closures show their context pointer as `closure`; `nil` and `""` print as such.
+- Interface method calls show by name with DWARF: `shapes.array[i].Area()` instead of a call through `tab->Fun[0]`.
+- `any(x)` for interface boxing, `new(T)` for Go's specialised allocators, and `growslice(...) /* append */`.
+
+### Rust
+- Panics read as Rust: `panic!("attempt to divide by zero"); // src\main.rs:76:5`, plus index out of bounds, `unwrap` on `None`/`Err`, overflow and slice errors. Panicking functions are marked as never returning, so the trap after them no longer shows as `invalidInstructionException()`.
+- Stripped binaries: a function whose returns are all `(0, _)` or `(1, x)` is shown as returning `Option`, with `Some(x)` and `None`.
+- Allocation reads `alloc(size, align)` / `dealloc(...)`, printing reads `print!(...)`, and the allocator's marker call is hidden.
 
 ## Tarnish d71ff28 (2026-11-28)
 
