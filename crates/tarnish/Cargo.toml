@@ -18,7 +18,7 @@ tarnish-engine = { path = "../tarnish-engine" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 goblin = "0.9"
-iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "instr_info"] }
+iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "instr_info", "intel"] }
 pdb = "0.8"
 regex = "1"
 rustc-demangle = "0.1"

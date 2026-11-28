@@ -1,21 +1,23 @@
 //! The Tarnish window.
 
 use crate::code::{self, Kind, Span};
-use crate::worker::{self, Cmd, Loaded, Msg};
+use crate::worker::{self, Cmd, Failure, Listing, Loaded, Msg};
 use eframe::egui::{
     self, Align, Color32, CursorIcon, FontId, Key, Layout, RichText, ScrollArea, Sense, TextEdit, TextStyle, Ui,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::Duration;
 use tarnish::update::{self, Release};
 use tarnish::{build_info, Decompiled};
 
-/// Dev/test hook: open a file, show a function, save a PNG of the window, quit.
+/// Dev/test hook: open a file, show something, save a PNG of the window, quit.
 pub struct ShotPlan {
     pub open: PathBuf,
     pub select: Option<String>,
+    /// Like typing into Go To (an address or a name).
+    pub goto: Option<String>,
     pub out: PathBuf,
     /// "info", "traits" or "notes".
     pub tab: Option<String>,
@@ -28,25 +30,66 @@ enum Tab {
     Notes,
 }
 
+#[derive(PartialEq, Clone, Copy)]
+enum LeftTab {
+    Functions,
+    Sections,
+}
+
+/// Where the user is looking: a function's decompiled code, or the listing
+/// (disassembly / bytes) at an address.
+#[derive(PartialEq, Eq, Clone, Copy, Debug)]
+enum Place {
+    Func(u64),
+    Addr(u64),
+}
+
+/// A row of a code listing: a function label, or an instruction.
+enum Row {
+    Label(u64),
+    Ins(usize),
+}
+
+struct CodeRows {
+    rows: Vec<Row>,
+    /// Address of each row, for finding where to scroll.
+    addrs: Vec<u64>,
+}
+
 pub struct App {
     tx: Sender<Cmd>,
     rx: Receiver<Msg>,
     loaded: Option<Loaded>,
+    /// Function start -> name, for labels and links in listings.
+    func_names: HashMap<u64, String>,
+    /// Sorted function starts, for "which function is this address in".
+    func_starts: Vec<u64>,
     filter: String,
     show_unnamed: bool,
     hide_library: bool,
     filtered: Vec<usize>,
     filter_dirty: bool,
-    current: Option<u64>,
+    place: Option<Place>,
     cache: HashMap<u64, Decompiled>,
     rendered: Option<(u64, bool, Vec<Vec<Span>>)>,
-    history: Vec<u64>,
+    listings: HashMap<usize, Listing>,
+    listing_rows: HashMap<usize, CodeRows>,
+    listing_requested: HashSet<usize>,
+    /// Scroll the listing to the current address on the next frame.
+    scroll_pending: bool,
+    history: Vec<Place>,
     pos: usize,
     lens: bool,
     ignore_pdb: bool,
     busy: Option<String>,
-    error: Option<String>,
+    goto: String,
+    goto_focus: bool,
+    /// The error prompt (open while set).
+    failure: Option<Failure>,
+    /// The last error, kept so the status bar can reopen it.
+    last_failure: Option<Failure>,
     tab: Tab,
+    left_tab: LeftTab,
     shot: Option<ShotPlan>,
     shot_frames: u32,
     logo: Option<egui::TextureHandle>,
@@ -105,21 +148,31 @@ impl App {
             tx,
             rx,
             loaded: None,
+            func_names: HashMap::new(),
+            func_starts: vec![],
             filter: String::new(),
             show_unnamed: false,
             hide_library: false,
             filtered: vec![],
             filter_dirty: true,
-            current: None,
+            place: None,
             cache: HashMap::new(),
             rendered: None,
+            listings: HashMap::new(),
+            listing_rows: HashMap::new(),
+            listing_requested: HashSet::new(),
+            scroll_pending: false,
             history: vec![],
             pos: 0,
             lens: true,
             ignore_pdb,
             busy: None,
-            error: None,
+            goto: String::new(),
+            goto_focus: false,
+            failure: None,
+            last_failure: None,
             tab: Tab::Info,
+            left_tab: LeftTab::Functions,
             shot,
             shot_frames: 0,
             logo: load_logo(&cc.egui_ctx),
@@ -132,6 +185,9 @@ impl App {
                 "notes" => Tab::Notes,
                 _ => Tab::Info,
             };
+            if t == "sections" {
+                app.left_tab = LeftTab::Sections;
+            }
         }
         let first = app.shot.as_ref().map(|s| s.open.clone()).or(open);
         if let Some(p) = first {
@@ -142,12 +198,17 @@ impl App {
 
     fn open(&mut self, path: PathBuf) {
         self.loaded = None;
+        self.func_names.clear();
+        self.func_starts.clear();
         self.cache.clear();
         self.rendered = None;
-        self.current = None;
+        self.listings.clear();
+        self.listing_rows.clear();
+        self.listing_requested.clear();
+        self.place = None;
         self.history.clear();
         self.pos = 0;
-        self.error = None;
+        self.failure = None;
         self.filter_dirty = true;
         let _ = self.tx.send(Cmd::Open { path, ignore_pdb: self.ignore_pdb, plain: false });
     }
@@ -163,22 +224,43 @@ impl App {
         }
     }
 
-    /// Show a function, recording it in the back/forward history.
-    fn navigate(&mut self, addr: u64) {
-        if self.current == Some(addr) {
+    fn fail(&mut self, action: impl Into<String>, detail: impl Into<String>) {
+        let f = Failure { action: action.into(), detail: detail.into() };
+        self.busy = None;
+        self.last_failure = Some(f.clone());
+        self.failure = Some(f);
+    }
+
+    /// Go somewhere, recording it in the back/forward history.
+    fn navigate(&mut self, to: Place) {
+        if self.place == Some(to) {
+            if let Place::Addr(_) = to {
+                self.scroll_pending = true; // re-centre on it
+            }
             return;
         }
         self.history.truncate(self.pos + usize::from(!self.history.is_empty()));
-        self.history.push(addr);
+        self.history.push(to);
         self.pos = self.history.len() - 1;
-        self.show(addr);
+        self.show(to);
     }
 
-    fn show(&mut self, addr: u64) {
-        self.current = Some(addr);
-        self.error = None;
-        if !self.cache.contains_key(&addr) {
-            let _ = self.tx.send(Cmd::Decompile(addr));
+    fn show(&mut self, to: Place) {
+        self.place = Some(to);
+        match to {
+            Place::Func(a) => {
+                if !self.cache.contains_key(&a) {
+                    let _ = self.tx.send(Cmd::Decompile(a));
+                }
+            }
+            Place::Addr(a) => {
+                self.scroll_pending = true;
+                if let Some(i) = self.section_of(a) {
+                    if !self.listings.contains_key(&i) && self.listing_requested.insert(i) {
+                        let _ = self.tx.send(Cmd::Listing(i));
+                    }
+                }
+            }
         }
     }
 
@@ -196,36 +278,113 @@ impl App {
         }
     }
 
+    fn section_of(&self, a: u64) -> Option<usize> {
+        self.loaded.as_ref()?.sections.iter().position(|s| s.contains(a))
+    }
+
+    /// The function whose start is closest at or before `a`.
+    fn function_containing(&self, a: u64) -> Option<u64> {
+        let i = self.func_starts.partition_point(|&s| s <= a);
+        (i > 0).then(|| self.func_starts[i - 1])
+    }
+
+    /// Go To: an address (`0x4b1e60`, `4b1e60`, `sub_4b1e60`) or a function name.
+    fn goto_query(&mut self, q: &str) {
+        let q = q.trim();
+        if q.is_empty() || self.loaded.is_none() {
+            return;
+        }
+        let hex = q.strip_prefix("0x").or_else(|| q.strip_prefix("0X")).or_else(|| q.strip_prefix("sub_")).unwrap_or(q);
+        if !hex.is_empty() && hex.len() <= 16 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            let a = u64::from_str_radix(hex, 16).unwrap_or(0);
+            if self.func_names.contains_key(&a) {
+                self.navigate(Place::Func(a));
+            } else if self.section_of(a).is_some() {
+                self.navigate(Place::Addr(a));
+            } else {
+                self.fail(format!("going to {a:#x}"), format!("{a:#x} isn't inside any section of the file"));
+            }
+            return;
+        }
+        let l = self.loaded.as_ref().unwrap();
+        if let Some(&a) = l.names.get(q) {
+            self.navigate(Place::Func(a));
+            return;
+        }
+        let ql = q.to_lowercase();
+        let hits: Vec<(u64, String)> =
+            l.functions.iter().filter(|f| f.name.to_lowercase().contains(&ql)).map(|f| (f.addr, f.name.clone())).collect();
+        match hits.len() {
+            1 => self.navigate(Place::Func(hits[0].0)),
+            0 => self.fail(format!("going to \"{q}\""), format!("no function matches `{q}`")),
+            n => {
+                let list: Vec<String> = hits.iter().take(8).map(|(a, n)| format!("  {a:#x}  {n}")).collect();
+                self.fail(
+                    format!("going to \"{q}\""),
+                    format!("`{q}` matches {n} functions, be more specific:\n{}", list.join("\n")),
+                )
+            }
+        }
+    }
+
     fn poll(&mut self) {
         while let Ok(m) = self.rx.try_recv() {
             match m {
                 Msg::Busy(s) => self.busy = Some(s),
-                Msg::Error(e) => {
+                Msg::Failed(f) => {
                     self.busy = None;
-                    self.error = Some(e);
+                    self.last_failure = Some(f.clone());
+                    self.failure = Some(f);
                 }
                 Msg::Opened(l) => {
                     self.busy = None;
                     let start = l.start;
+                    self.func_names = l.functions.iter().map(|f| (f.addr, f.name.clone())).collect();
+                    self.func_starts = l.functions.iter().map(|f| f.addr).collect();
+                    self.func_starts.sort_unstable();
                     self.loaded = Some(*l);
                     self.filter_dirty = true;
-                    match self.shot.as_ref().and_then(|s| s.select.clone()) {
-                        Some(q) => {
+                    let plan = self.shot.as_ref().map(|s| (s.select.clone(), s.goto.clone()));
+                    match plan {
+                        Some((_, Some(g))) => self.goto_query(&g),
+                        Some((Some(q), None)) => {
                             let _ = self.tx.send(Cmd::DecompileQuery(q));
                         }
-                        None => self.navigate(start),
+                        _ => self.navigate(Place::Func(start)),
                     }
                 }
                 Msg::Decompiled(d) => {
                     self.busy = None;
                     let addr = d.addr;
                     self.cache.insert(addr, *d);
-                    if self.current.is_none() || self.shot.is_some() && self.history.is_empty() {
-                        self.navigate(addr);
+                    if self.place.is_none() {
+                        self.navigate(Place::Func(addr));
                     }
+                }
+                Msg::Listing(l) => {
+                    self.busy = None;
+                    if !l.code.is_empty() {
+                        self.listing_rows.insert(l.section, self.code_rows(&l));
+                    }
+                    self.listings.insert(l.section, *l);
+                    self.scroll_pending = true;
                 }
             }
         }
+    }
+
+    fn code_rows(&self, l: &Listing) -> CodeRows {
+        let mut rows = Vec::with_capacity(l.code.len() + 64);
+        let mut addrs = Vec::with_capacity(l.code.len() + 64);
+        for (i, line) in l.code.iter().enumerate() {
+            if self.func_names.contains_key(&line.addr) {
+                rows.push(Row::Label(line.addr));
+                addrs.push(line.addr);
+            }
+            rows.push(Row::Ins(i));
+            addrs.push(line.addr);
+        }
+        CodeRows { rows, addrs }
     }
 
     fn refilter(&mut self) {
@@ -267,6 +426,19 @@ impl App {
                 self.forward();
             }
             ui.separator();
+            let r = ui.add_enabled(
+                self.loaded.is_some(),
+                TextEdit::singleline(&mut self.goto).hint_text("Go to address or name  (Ctrl+G)").desired_width(230.0),
+            );
+            if self.goto_focus {
+                r.request_focus();
+                self.goto_focus = false;
+            }
+            if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                let q = self.goto.clone();
+                self.goto_query(&q);
+            }
+            ui.separator();
             ui.toggle_value(&mut self.lens, "Rust lens")
                 .on_hover_text("On: Tarnish's Rust view. Off: the engine's C-style output.");
             if let Some(l) = &self.loaded {
@@ -282,12 +454,16 @@ impl App {
     }
 
     fn status(&mut self, ui: &mut Ui) {
+        let mut reopen = false;
         ui.horizontal(|ui| {
             if let Some(b) = &self.busy {
                 ui.spinner();
                 ui.label(b);
-            } else if let Some(e) = &self.error {
-                ui.label(RichText::new(format!("Error: {e}")).color(Color32::from_rgb(240, 110, 110)));
+            } else if let Some(f) = &self.last_failure {
+                ui.label(RichText::new(format!("Error while {}", f.action)).color(ERROR));
+                if ui.link("details").clicked() {
+                    reopen = true;
+                }
             } else if let Some(l) = &self.loaded {
                 let named = l.functions.iter().filter(|f| f.named).count();
                 ui.label(format!("{} functions, {} named", l.functions.len(), named));
@@ -299,10 +475,60 @@ impl App {
                     .on_hover_text(format!("Tarnish {} built from commit {}", env!("CARGO_PKG_VERSION"), build_info::COMMIT));
             });
         });
+        if reopen {
+            self.failure = self.last_failure.clone();
+        }
+    }
+
+    fn left(&mut self, ui: &mut Ui) {
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.left_tab, LeftTab::Functions, "Functions");
+            ui.selectable_value(&mut self.left_tab, LeftTab::Sections, "Sections");
+        });
+        match self.left_tab {
+            LeftTab::Functions => self.functions(ui),
+            LeftTab::Sections => self.sections(ui),
+        }
+    }
+
+    fn sections(&mut self, ui: &mut Ui) {
+        ui.separator();
+        let Some(l) = &self.loaded else { return };
+        let current = match self.place {
+            Some(Place::Addr(a)) => self.section_of(a),
+            _ => None,
+        };
+        let mut go = None;
+        ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            for (i, s) in l.sections.iter().enumerate() {
+                let mono = FontId::monospace(12.5);
+                let mut job = egui::text::LayoutJob::default();
+                job.append(&format!("{:<11}", s.name), 0.0, egui::TextFormat::simple(mono.clone(), Color32::from_rgb(230, 230, 230)));
+                job.append(&format!("{:#x}", s.addr), 6.0, egui::TextFormat::simple(mono.clone(), color(Kind::Number)));
+                job.append(&s.flags(), 10.0, egui::TextFormat::simple(mono, if s.exec { ACCENT } else { Color32::from_gray(150) }));
+                let r = ui
+                    .add(egui::Button::selectable(current == Some(i), job).truncate())
+                    .on_hover_text(format!(
+                        "{} - {:#x} to {:#x}\n{} bytes, {}\n{}",
+                        s.name,
+                        s.addr,
+                        s.addr + s.len,
+                        s.len,
+                        s.flags(),
+                        if s.exec { "code: shows disassembly" } else { "data: shows bytes" }
+                    ));
+                if r.clicked() {
+                    go = Some(s.addr);
+                }
+            }
+        });
+        if let Some(a) = go {
+            self.navigate(Place::Addr(a));
+        }
     }
 
     fn functions(&mut self, ui: &mut Ui) {
-        ui.add_space(4.0);
         let edit = TextEdit::singleline(&mut self.filter).hint_text("Filter functions  (Ctrl+F)").desired_width(f32::INFINITY);
         let r = ui.add(edit);
         if ui.input(|i| i.modifiers.command && i.key_pressed(Key::F)) {
@@ -330,12 +556,16 @@ impl App {
         ui.separator();
 
         let Some(l) = &self.loaded else { return };
+        let current = match self.place {
+            Some(Place::Func(a)) => Some(a),
+            _ => None,
+        };
         let mut clicked = None;
         let row_h = ui.text_style_height(&TextStyle::Monospace) + 4.0;
         ScrollArea::vertical().auto_shrink([false, false]).show_rows(ui, row_h, self.filtered.len(), |ui, range| {
             for &i in &self.filtered[range] {
                 let f = &l.functions[i];
-                let selected = self.current == Some(f.addr);
+                let selected = current == Some(f.addr);
                 // One line per row: the name, then (for unnamed functions) the
                 // source file:line their panics point at.
                 let mono = FontId::monospace(12.5);
@@ -364,7 +594,7 @@ impl App {
             }
         });
         if let Some(a) = clicked {
-            self.navigate(a);
+            self.navigate(Place::Func(a));
         }
     }
 
@@ -393,11 +623,13 @@ impl App {
                 ui.add_space(8.0);
                 ui.label(RichText::new("Sections").strong());
                 egui::Grid::new("sections").num_columns(4).spacing([10.0, 2.0]).show(ui, |ui| {
-                    for (name, addr, len, flags) in &l.sections {
-                        ui.monospace(name);
-                        ui.monospace(format!("{addr:#x}"));
-                        ui.monospace(format!("{len}"));
-                        ui.monospace(flags);
+                    for s in &l.sections {
+                        if ui.link(RichText::new(&s.name).monospace()).on_hover_text("Show in the listing").clicked() {
+                            go = Some(Place::Addr(s.addr));
+                        }
+                        ui.monospace(format!("{:#x}", s.addr));
+                        ui.monospace(format!("{}", s.len));
+                        ui.monospace(s.flags());
                         ui.end_row();
                     }
                 });
@@ -415,13 +647,18 @@ impl App {
                             ui.label(format!("methods: {}", t.methods.join(", ")));
                             for imp in &t.impls {
                                 ui.add_space(4.0);
-                                ui.label(RichText::new(format!("impl for {}", imp.ty)).monospace().color(ACCENT))
-                                    .on_hover_text(format!("vtable @ {:#x}", imp.vtable));
+                                if ui
+                                    .link(RichText::new(format!("impl for {}", imp.ty)).monospace().color(ACCENT))
+                                    .on_hover_text(format!("vtable @ {:#x}: show it in the listing", imp.vtable))
+                                    .clicked()
+                                {
+                                    go = Some(Place::Addr(imp.vtable));
+                                }
                                 for (m, addr, name) in &imp.methods {
                                     ui.horizontal(|ui| {
                                         ui.monospace(format!("  {m:<8} →"));
                                         if ui.link(RichText::new(name).monospace()).clicked() {
-                                            go = Some(*addr);
+                                            go = Some(Place::Func(*addr));
                                         }
                                     });
                                 }
@@ -438,29 +675,69 @@ impl App {
                 }
             }
         });
-        if let Some(a) = go {
-            self.navigate(a);
+        if let Some(p) = go {
+            self.navigate(p);
         }
     }
 
-    fn code(&mut self, ui: &mut Ui) {
-        let Some(addr) = self.current else {
-            ui.centered_and_justified(|ui| {
-                ui.label(
-                    RichText::new(if self.loaded.is_some() || self.busy.is_some() {
-                        "Pick a function on the left"
-                    } else {
-                        "Open a binary (Ctrl+O) or drop one on the window"
-                    })
-                    .size(16.0)
-                    .weak(),
-                );
-            });
-            return;
+    /// Decompile / Listing switch above the center view.
+    fn view_tabs(&mut self, ui: &mut Ui) {
+        let (is_func, addr) = match self.place {
+            Some(Place::Func(a)) => (true, a),
+            Some(Place::Addr(a)) => (false, a),
+            None => return,
         };
+        let mut go = None;
+        ui.horizontal(|ui| {
+            if ui.selectable_label(is_func, "Decompile").on_hover_text("Decompiled code of the function").clicked() && !is_func {
+                match self.function_containing(addr) {
+                    Some(f) => go = Some(Place::Func(f)),
+                    None => self.fail(format!("decompiling at {addr:#x}"), format!("{addr:#x} isn't inside a known function")),
+                }
+            }
+            if ui.selectable_label(!is_func, "Listing").on_hover_text("Disassembly and bytes at this address").clicked() && is_func {
+                go = Some(Place::Addr(addr));
+            }
+        });
+        if let Some(p) = go {
+            self.navigate(p);
+        }
+    }
+
+    fn center(&mut self, ui: &mut Ui) {
+        match self.place {
+            None => {
+                ui.centered_and_justified(|ui| {
+                    ui.label(
+                        RichText::new(if self.loaded.is_some() || self.busy.is_some() {
+                            "Pick a function or a section on the left"
+                        } else {
+                            "Open a binary (Ctrl+O) or drop one on the window"
+                        })
+                        .size(16.0)
+                        .weak(),
+                    );
+                });
+            }
+            Some(Place::Func(a)) => {
+                self.view_tabs(ui);
+                self.code(ui, a);
+            }
+            Some(Place::Addr(a)) => {
+                self.view_tabs(ui);
+                self.listing(ui, a);
+            }
+        }
+    }
+
+    fn code(&mut self, ui: &mut Ui, addr: u64) {
         let Some(d) = self.cache.get(&addr) else {
             ui.centered_and_justified(|ui| {
-                ui.spinner();
+                if self.last_failure.as_ref().is_some_and(|f| f.action.contains(&format!("{addr:x}")) || self.busy.is_none()) {
+                    ui.label(RichText::new("Couldn't decompile this function").weak());
+                } else {
+                    ui.spinner();
+                }
             });
             return;
         };
@@ -512,16 +789,158 @@ impl App {
             }
         });
         if let Some(a) = go {
-            self.navigate(a);
+            self.navigate(Place::Func(a));
+        }
+    }
+
+    fn listing(&mut self, ui: &mut Ui, at: u64) {
+        let Some(si) = self.section_of(at) else { return };
+        let Some(lst) = self.listings.get(&si) else {
+            ui.centered_and_justified(|ui| {
+                ui.spinner();
+            });
+            return;
+        };
+        let sec = self.loaded.as_ref().unwrap().sections[si].clone();
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(&sec.name).monospace().strong().size(15.0));
+            ui.label(
+                RichText::new(format!("{:#x} – {:#x}   {} bytes   {}", sec.addr, sec.addr + sec.len, sec.len, sec.flags()))
+                    .monospace()
+                    .weak(),
+            );
+            if lst.truncated {
+                ui.label(RichText::new("(first 4 million instructions)").small().color(Color32::from_rgb(220, 170, 90)));
+            }
+        });
+        ui.separator();
+
+        let font = FontId::monospace(13.0);
+        let row_h = ui.fonts_mut(|f| f.row_height(&font)) + 2.0;
+        // show_rows lays rows out with the item spacing between them.
+        let stride = row_h + ui.spacing().item_spacing.y;
+        let scroll_to = |row: usize, ui: &Ui| -> f32 { (row as f32 * stride - ui.available_height() * 0.3).max(0.0) };
+        let mut go: Option<Place> = None;
+
+        if sec.exec {
+            let Some(rows) = self.listing_rows.get(&si) else { return };
+            // The row for `at`: the last row starting at or before it.
+            let target = rows.addrs.partition_point(|&a| a <= at).saturating_sub(1);
+            let target = if rows.addrs.get(target).copied() == Some(at) {
+                // prefer a function label over the instruction under it
+                rows.addrs.iter().position(|&a| a == at).unwrap_or(target)
+            } else {
+                target
+            };
+            let mut area = ScrollArea::both().auto_shrink([false, false]).id_salt(("listing", si));
+            if std::mem::take(&mut self.scroll_pending) {
+                area = area.vertical_scroll_offset(scroll_to(target, ui));
+            }
+            area.show_rows(ui, row_h, rows.rows.len(), |ui, range| {
+                for r in range {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        match rows.rows[r] {
+                            Row::Label(a) => {
+                                let name = self.func_names.get(&a).cloned().unwrap_or_default();
+                                let resp = ui.add(
+                                    egui::Label::new(RichText::new(format!("{name}:")).font(font.clone()).color(color(Kind::Func)).strong())
+                                        .extend()
+                                        .sense(Sense::click()),
+                                );
+                                if resp.hovered() {
+                                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                                }
+                                if resp.on_hover_text("Decompile this function").clicked() {
+                                    go = Some(Place::Func(a));
+                                }
+                            }
+                            Row::Ins(i) => {
+                                let line = &lst.code[i];
+                                let here = line.addr <= at && at < line.addr + line.bytes.len() as u64;
+                                let addr_color = if here { ACCENT } else { Color32::from_gray(110) };
+                                ui.label(RichText::new(format!("  {:0w$x}  ", line.addr, w = if sec.addr > 0xffff_ffff { 12 } else { 8 })).font(font.clone()).color(addr_color));
+                                let mut hex: String = line.bytes.iter().take(8).map(|b| format!("{b:02x} ")).collect();
+                                if line.bytes.len() > 8 {
+                                    hex.push('…');
+                                }
+                                ui.label(RichText::new(format!("{hex:<26}")).font(font.clone()).color(Color32::from_gray(95)));
+                                let (mnem, ops) = line.text.split_once(' ').unwrap_or((&line.text, ""));
+                                ui.label(RichText::new(mnem).font(font.clone()).color(color(Kind::Keyword)));
+                                ui.label(RichText::new(format!(" {}", ops.trim_start())).font(font.clone()).color(color(Kind::Plain)));
+                                if let Some(t) = line.target {
+                                    let (label, place) = match self.func_names.get(&t) {
+                                        Some(n) => (n.clone(), Place::Func(t)),
+                                        None => (format!("{t:#x}"), Place::Addr(t)),
+                                    };
+                                    ui.label(RichText::new("   ; → ").font(font.clone()).color(color(Kind::Comment)));
+                                    let resp = ui.add(
+                                        egui::Label::new(RichText::new(label).font(font.clone()).color(color(Kind::Func)))
+                                            .extend()
+                                            .sense(Sense::click()),
+                                    );
+                                    if resp.hovered() {
+                                        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                                    }
+                                    if resp.clicked() {
+                                        go = Some(place);
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            });
+        } else {
+            let data = lst.data.clone();
+            let rows = data.len().div_ceil(16);
+            let target = ((at.saturating_sub(sec.addr)) / 16) as usize;
+            let mut area = ScrollArea::both().auto_shrink([false, false]).id_salt(("listing", si));
+            if std::mem::take(&mut self.scroll_pending) {
+                area = area.vertical_scroll_offset(scroll_to(target, ui));
+            }
+            area.show_rows(ui, row_h, rows, |ui, range| {
+                for r in range {
+                    let off = r * 16;
+                    let chunk = &data[off..(off + 16).min(data.len())];
+                    let row_addr = sec.addr + off as u64;
+                    let here = at >= row_addr && at < row_addr + 16;
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        ui.label(
+                            RichText::new(format!("  {:0w$x}  ", row_addr, w = if sec.addr > 0xffff_ffff { 12 } else { 8 }))
+                                .font(font.clone())
+                                .color(if here { ACCENT } else { Color32::from_gray(110) }),
+                        );
+                        let mut hex = String::with_capacity(52);
+                        for (k, b) in chunk.iter().enumerate() {
+                            hex.push_str(&format!("{b:02x} "));
+                            if k == 7 {
+                                hex.push(' ');
+                            }
+                        }
+                        ui.label(RichText::new(format!("{hex:<50}")).font(font.clone()).color(color(Kind::Number)));
+                        let ascii: String =
+                            chunk.iter().map(|&b| if (0x20..0x7f).contains(&b) { b as char } else { '·' }).collect();
+                        ui.label(RichText::new(ascii).font(font.clone()).color(color(Kind::Str)));
+                    });
+                }
+            });
+        }
+        if let Some(p) = go {
+            self.navigate(p);
         }
     }
 
     fn shortcuts(&mut self, ui: &mut Ui) {
-        let (open, back, fwd, dropped) = ui.input(|i| {
+        // Plain `G` (like Ghidra) only when no text box has the keyboard.
+        let typing = ui.ctx().egui_wants_keyboard_input();
+        let (open, back, fwd, goto, dropped) = ui.input(|i| {
             (
                 i.modifiers.command && i.key_pressed(Key::O),
                 i.modifiers.alt && i.key_pressed(Key::ArrowLeft),
                 i.modifiers.alt && i.key_pressed(Key::ArrowRight),
+                (i.modifiers.command && i.key_pressed(Key::G)) || (i.key_pressed(Key::G) && !typing),
                 i.raw.dropped_files.first().map(|f| f.path().to_path_buf()),
             )
         });
@@ -534,8 +953,50 @@ impl App {
         if fwd {
             self.forward();
         }
+        if goto {
+            self.goto_focus = true;
+        }
         if let Some(p) = dropped {
             self.open(p);
+        }
+    }
+
+    /// The error prompt: what Tarnish was doing, why it failed in plain
+    /// words where we can tell, and the raw message underneath.
+    fn error_prompt(&mut self, ui: &mut Ui) {
+        let Some(f) = self.failure.clone() else { return };
+        let mut close = false;
+        let resp = egui::Modal::new(egui::Id::unique("error-prompt")).show(ui.ctx(), |ui| {
+            ui.set_width(480.0);
+            ui.label(RichText::new("Something went wrong").strong().size(18.0).color(ERROR));
+            ui.add_space(4.0);
+            ui.label(format!("Tarnish ran into an error while {}.", f.action));
+            ui.add_space(8.0);
+            ui.label(RichText::new("Why").strong());
+            let why = worker::explain(&f.detail).unwrap_or_else(|| f.detail.clone());
+            ui.add(egui::Label::new(why).wrap());
+            ui.add_space(6.0);
+            egui::CollapsingHeader::new("Details").default_open(worker::explain(&f.detail).is_none()).show(ui, |ui| {
+                ui.add(egui::Label::new(RichText::new(&f.detail).monospace().small()).wrap());
+            });
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                if ui.button(RichText::new("  OK  ").strong()).clicked() {
+                    close = true;
+                }
+                if ui.button("Copy details").on_hover_text("Copy the error, e.g. for a bug report").clicked() {
+                    ui.ctx().copy_text(format!(
+                        "Tarnish {} ({}) error while {}:\n{}",
+                        env!("CARGO_PKG_VERSION"),
+                        build_info::COMMIT,
+                        f.action,
+                        f.detail
+                    ));
+                }
+            });
+        });
+        if close || resp.should_close() {
+            self.failure = None;
         }
     }
 
@@ -548,6 +1009,9 @@ impl App {
                 self.update = Some(r);
                 self.update_rx = None;
             }
+        }
+        if self.failure.is_some() {
+            return; // one prompt at a time; this one waits
         }
         let Some(r) = self.update.clone() else { return };
         let mut close = false;
@@ -589,8 +1053,12 @@ impl App {
 
     fn screenshot(&mut self, ui: &mut Ui) {
         let Some(plan) = &self.shot else { return };
-        let ready = self.current.is_some_and(|a| self.cache.contains_key(&a)) && self.busy.is_none();
-        if !ready {
+        let shown = match self.place {
+            Some(Place::Func(a)) => self.cache.contains_key(&a),
+            Some(Place::Addr(a)) => self.section_of(a).is_some_and(|i| self.listings.contains_key(&i)),
+            None => false,
+        };
+        if !(shown || self.failure.is_some()) || self.busy.is_some() {
             return;
         }
         self.shot_frames += 1;
@@ -620,15 +1088,17 @@ impl eframe::App for App {
             ui.add_space(3.0);
         });
         egui::Panel::bottom("status").show(ui, |ui| self.status(ui));
-        egui::Panel::left("functions").resizable(true).default_size(330.0).show(ui, |ui| self.functions(ui));
+        egui::Panel::left("functions").resizable(true).default_size(330.0).show(ui, |ui| self.left(ui));
         egui::Panel::right("details").resizable(true).default_size(300.0).show(ui, |ui| self.details(ui));
-        egui::CentralPanel::default_margins().show(ui, |ui| self.code(ui));
+        egui::CentralPanel::default_margins().show(ui, |ui| self.center(ui));
 
+        self.error_prompt(ui);
         self.update_prompt(ui);
         self.screenshot(ui);
     }
 }
 
+const ERROR: Color32 = Color32::from_rgb(240, 110, 110);
 const ACCENT: Color32 = Color32::from_rgb(126, 196, 180);
 
 /// std/core/alloc, compiler support and C runtime code, as opposed to the

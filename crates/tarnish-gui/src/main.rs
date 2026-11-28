@@ -1,7 +1,7 @@
 //! Tarnish desktop app.
 //!
 //! `tarnish-gui [file]` opens the window, optionally with a binary loaded.
-//! Test hook: `tarnish-gui --screenshot out.png --open <file> [--select <fn>] [--tab traits] [--no-pdb] [--fake-update]`
+//! Test hook: `tarnish-gui --screenshot out.png --open <file> [--select <fn> | --goto <addr-or-name>] [--tab traits] [--no-pdb] [--fake-update]`
 //! renders the window with that function shown, saves a PNG and exits.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -24,6 +24,7 @@ fn main() -> eframe::Result {
     let mut open = None;
     let mut select = None;
     let mut tab = None;
+    let mut goto = None;
     let mut shot = None;
     let mut ignore_pdb = false;
     let mut fake_update = false;
@@ -33,6 +34,7 @@ fn main() -> eframe::Result {
             "--open" => open = it.next().map(PathBuf::from),
             "--select" => select = it.next(),
             "--tab" => tab = it.next(),
+            "--goto" => goto = it.next(),
             "--screenshot" => shot = it.next().map(PathBuf::from),
             "--no-pdb" => ignore_pdb = true,
             "--fake-update" => fake_update = true,
@@ -41,7 +43,7 @@ fn main() -> eframe::Result {
         }
     }
     let plan = match (&shot, &open) {
-        (Some(out), Some(file)) => Some(app::ShotPlan { open: file.clone(), select, out: out.clone(), tab }),
+        (Some(out), Some(file)) => Some(app::ShotPlan { open: file.clone(), select, goto, out: out.clone(), tab }),
         _ => None,
     };
 

@@ -25,6 +25,51 @@ fn decode_all(bits: u32, bytes: &[u8], ip: u64) -> Vec<Instruction> {
     out
 }
 
+/// One line of a disassembly listing.
+#[derive(Debug, Clone)]
+pub struct ListLine {
+    pub addr: u64,
+    pub bytes: Vec<u8>,
+    /// Intel syntax, e.g. `call 0x140001260`; `db 0xcc` for bytes that don't decode.
+    pub text: String,
+    /// Where a call or jump goes, when it's a fixed address.
+    pub target: Option<u64>,
+}
+
+/// Disassembles `data` (mapped at `addr`) into listing lines, at most `max`
+/// instructions. Bytes that don't decode become one-byte `db` lines so the
+/// listing stays in step with the bytes.
+pub fn disassemble(bits: u32, addr: u64, data: &[u8], max: usize) -> Vec<ListLine> {
+    use iced_x86::{Formatter, IntelFormatter};
+    let mut fmt = IntelFormatter::new();
+    fmt.options_mut().set_hex_prefix("0x");
+    fmt.options_mut().set_hex_suffix("");
+    fmt.options_mut().set_uppercase_hex(false);
+    fmt.options_mut().set_space_after_operand_separator(true);
+    fmt.options_mut().set_first_operand_char_index(8);
+    fmt.options_mut().set_branch_leading_zeros(false);
+
+    let mut out = Vec::with_capacity((data.len() / 4).min(max));
+    let mut d = Decoder::with_ip(bits, data, addr, DecoderOptions::NONE);
+    let mut text = String::new();
+    while d.can_decode() && out.len() < max {
+        let pos = d.position();
+        let ins = d.decode();
+        if ins.is_invalid() {
+            out.push(ListLine { addr: addr + pos as u64, bytes: vec![data[pos]], text: format!("db      0x{:02x}", data[pos]), target: None });
+            d.set_position(pos + 1).ok();
+            d.set_ip(addr + pos as u64 + 1);
+            continue;
+        }
+        text.clear();
+        fmt.format(&ins, &mut text);
+        let target = matches!(ins.op0_kind(), OpKind::NearBranch16 | OpKind::NearBranch32 | OpKind::NearBranch64)
+            .then(|| ins.near_branch_target());
+        out.push(ListLine { addr: ins.ip(), bytes: data[pos..pos + ins.len()].to_vec(), text: text.clone(), target });
+    }
+    out
+}
+
 /// Finds functions the unwind table doesn't list. Leaf functions (no stack
 /// frame) need no `.pdata` entry, so in a stripped binary they're only
 /// visible as targets of direct calls and tail jumps. Also gives every

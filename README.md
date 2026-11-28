@@ -78,9 +78,18 @@ Open a binary with **Open…** (Ctrl+O) or drop it on the window.
   Unnamed functions show the source line their panics point at
   (`sub_140002050  main.rs:76`). Ctrl+F filters; "Hide library" leaves just
   the program.
-- **Code** (center): click any function name to jump to it; Back/Forward
-  (Alt+←/→) retrace your steps. "Rust lens" switches between Tarnish's Rust
-  view and the engine's plain C-style output. "Copy" copies the function.
+- **Sections** (left, second tab): every section of the file with its
+  address and permissions; click one to open it in the listing.
+- **Decompile / Listing** (center): Decompile shows a function's code; click
+  any function name to jump to it. Listing shows the disassembly of code
+  sections (function labels, addresses, bytes, instructions, clickable call
+  and jump targets) or a hex and ASCII dump of data sections. "Rust lens"
+  switches between Tarnish's Rust view and the engine's plain C-style output.
+- **Go to** (Ctrl+G, or G): an address (`0x4b1e60`, `4b1e60`), a `sub_…`
+  name or a function name. Back/Forward (Alt+←/→) retrace your steps across
+  functions and addresses.
+- **Errors** open a prompt that says what Tarnish was doing, why it failed in
+  plain words where it can tell, and the raw details to copy into a report.
 - **Details** (right): binary info and sections, `dyn` traits with clickable
   implementations, and notes from loading.
 - **Ignore PDB** treats the next binary as stripped, to see what Tarnish

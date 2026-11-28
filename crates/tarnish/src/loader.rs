@@ -213,11 +213,24 @@ fn load_pe(path: &Path, bytes: &[u8], pe: &goblin::pe::PE) -> Result<Image> {
     let base = pe.image_base as u64;
 
     let mut sections = Vec::new();
-    for s in &pe.sections {
+    // Windows maps each section in whole pages (SectionAlignment) and zero-fills
+    // past its virtual size, so code may legally read up to the page boundary.
+    let align = pe
+        .header
+        .optional_header
+        .map(|o| o.windows_fields.section_alignment as usize)
+        .filter(|a| a.is_power_of_two() && *a <= 0x10000)
+        .unwrap_or(0x1000);
+    for (k, s) in pe.sections.iter().enumerate() {
         let start = s.pointer_to_raw_data as usize;
         let raw_len = s.size_of_raw_data as usize;
         let vsize = if s.virtual_size == 0 { s.size_of_raw_data } else { s.virtual_size } as usize;
-        let mut data = vec![0u8; vsize];
+        let mut mapped = vsize.div_ceil(align) * align;
+        // ...but never overlap the next section.
+        if let Some(next) = pe.sections.get(k + 1) {
+            mapped = mapped.min((next.virtual_address as usize).saturating_sub(s.virtual_address as usize)).max(vsize);
+        }
+        let mut data = vec![0u8; mapped];
         if start < bytes.len() {
             let n = raw_len.min(vsize).min(bytes.len() - start);
             data[..n].copy_from_slice(&bytes[start..start + n]);
@@ -285,9 +298,13 @@ fn load_pe(path: &Path, bytes: &[u8], pe: &goblin::pe::PE) -> Result<Image> {
     if !pe.exports.is_empty() {
         sources.push(format!("{} exports", pe.exports.len()));
     }
+    // Exports can be data (variables) as well as functions; only the ones in
+    // executable sections are code.
     for e in &pe.exports {
-        if let Some(n) = e.name {
-            add_name(&mut functions, base + e.rva as u64, n);
+        let addr = base + e.rva as u64;
+        let in_code = sections.iter().any(|s| s.exec && addr >= s.addr && addr < s.addr + s.data.len() as u64);
+        if let (Some(n), true) = (e.name, in_code) {
+            add_name(&mut functions, addr, n);
         }
     }
 
