@@ -46,23 +46,31 @@ if (*param_1 == 0)                               if (matches!(param_1, Circle))
 
 ## Quick start
 
-Needs Rust (MSVC toolchain on Windows) and a C++ compiler (Visual Studio
-Build Tools with the C++ workload). Everything else is in this repository.
+Tarnish runs on Windows and Linux (x64). Building it needs Rust and a C++
+compiler:
 
-Double-click **`Tarnish.cmd`**, or run it from a terminal. It asks whether you
-want the desktop app or the command line and starts the existing build right
-away. It only compiles if there's no build yet (a few minutes, once) or when
-you press **B** / run `Tarnish.cmd build`; the menu tells you when the source
-has changed since the last build. Skip the question with `Tarnish.cmd gui
-[file]` or `Tarnish.cmd cli <command>`.
+- **Windows:** Rust with the MSVC toolchain, and Visual Studio Build Tools
+  with the C++ workload.
+- **Linux:** Rust and `g++` (Debian/Ubuntu: `sudo apt install build-essential`).
+
+Everything else is in this repository.
+
+On Windows, double-click **`Tarnish.cmd`** or run it from a terminal; on
+Linux, run **`./tarnish.sh`**. It asks whether you want the desktop app or the
+command line and starts the existing build right away. It only compiles if
+there's no build yet (a few minutes, once) or when you press **B** / pass
+`build`; the menu tells you when the source has changed since the last build.
+Skip the question with `gui [file]` or `cli <command>`, e.g.
+`./tarnish.sh cli info ./some-binary`.
 
 Release downloads come precompiled and never build anything.
 
 ## Releases and updates
 
 Releases are published by hand and titled with the commit they were built
-from, e.g. **Tarnish 0ca9853 (2026-11-28)**, tagged `build-0ca9853`. Download
-the zip, unzip it anywhere, and run `Tarnish.cmd`; no Rust needed.
+from, e.g. **Tarnish 0ca9853 (2026-11-28)**, tagged `build-0ca9853`. Each has
+a Windows zip (unzip anywhere, run `Tarnish.cmd`) and a Linux `.tar.gz`
+(`tar xzf` it, run `./tarnish.sh`); no Rust needed.
 
 Every build knows the commit it came from: `tarnish --version`, the app's
 title bar and its status bar all show it. While the app is open it checks

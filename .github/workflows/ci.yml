@@ -1,0 +1,42 @@
+# Builds and tests Tarnish on Windows and Linux for every push and pull
+# request. It never publishes anything; releases are the Release workflow.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  TARNISH_NO_UPDATE_CHECK: "1"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test -p tarnish -p tarnish-gui
+
+      - name: Clippy
+        run: cargo clippy -p tarnish -p tarnish-gui --all-targets -- -D warnings
+
+      # The decompiler end to end: build the Rust sample and decompile it.
+      - name: Decompile the sample
+        shell: bash
+        run: |
+          cargo build --release -p rusty
+          exe=target/release/rusty
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          cargo run -q -p tarnish -- decompile "$exe" first_even

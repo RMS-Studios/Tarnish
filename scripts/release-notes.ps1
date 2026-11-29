@@ -46,7 +46,10 @@ if ($changes) {
 }
 [void]$sb.AppendLine('## Download')
 [void]$sb.AppendLine()
-[void]$sb.AppendLine("Download ``Tarnish-$short-windows-x64.zip`` below, unzip it anywhere and run ``Tarnish.cmd`` to choose the desktop app or the command line. Windows x64; nothing to install.")
+[void]$sb.AppendLine("- **Windows:** download ``Tarnish-$short-windows-x64.zip``, unzip it anywhere and run ``Tarnish.cmd`` to choose the desktop app or the command line.")
+[void]$sb.AppendLine("- **Linux:** download ``Tarnish-$short-linux-x64.tar.gz``, extract it (``tar xzf``) and run ``./tarnish.sh``.")
+[void]$sb.AppendLine()
+[void]$sb.AppendLine("x64 only; nothing to install.")
 [void]$sb.AppendLine()
 if ($commits) {
     [void]$sb.AppendLine($(if ($prev) { "## Commits since $prev" } else { '## Commits' }))

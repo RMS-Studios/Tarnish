@@ -8,25 +8,30 @@ request.
 
 You need:
 
-- **Rust** with the MSVC toolchain: <https://rustup.rs>
-- **Visual Studio Build Tools** with the "Desktop development with C++"
-  workload (the decompiler engine is C++)
+- **Rust**: <https://rustup.rs> (on Windows, the MSVC toolchain)
+- **A C++ compiler** for the decompiler engine: on Windows, Visual Studio
+  Build Tools with the "Desktop development with C++" workload; on Linux,
+  `g++` (`sudo apt install build-essential` on Debian/Ubuntu)
 - Git
 
-```powershell
+```sh
 git clone https://github.com/RMS-Studios/Tarnish.git
 cd Tarnish
 cargo build
 ```
 
+Tarnish builds and is tested on Windows and Linux: the CI workflow runs the
+tests, clippy and a sample decompile on both for every push and pull request,
+so a change that breaks one of them shows up there.
+
 The first build compiles the C++ engine and takes a few minutes; after that
 builds are quick. The first decompile also compiles the x86 processor specs
 (about a minute, once).
 
-To just use Tarnish, double-click **`Tarnish.cmd`**: it asks whether you want
-the desktop app or the command line and starts the existing release build
-immediately. It builds only the first time, or when you press **B** (or run
-`Tarnish.cmd build`) after changing the code.
+To just use Tarnish, run **`Tarnish.cmd`** (Windows) or **`./tarnish.sh`**
+(Linux): it asks whether you want the desktop app or the command line and
+starts the existing release build immediately. It builds only the first time,
+or when you press **B** (or pass `build`) after changing the code.
 
 ### VS Code
 
@@ -101,6 +106,10 @@ Before releasing, write what's new under **Unreleased** in
 with the list of commits since the previous release
 (`scripts/release-notes.ps1 -Out notes.md` previews them). After the release,
 move those items under a heading for it.
+
+A release builds and tests on Windows and Linux, packages each
+(`scripts/package.ps1` makes the Windows zip, `scripts/package.sh` the Linux
+`.tar.gz`), then publishes both with one `build.json`.
 
 Releases only happen when a maintainer starts one: on GitHub, **Actions →
 Release → Run workflow** (choose the branch), or `gh workflow run

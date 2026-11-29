@@ -10,6 +10,10 @@ under a heading for that release (`## Tarnish <hash> (<date>)`) and leave
 
 ## Unreleased
 
+### Linux
+- Tarnish builds and runs on Linux (x64): releases now include `Tarnish-<hash>-linux-x64.tar.gz` with a `tarnish.sh` launcher, and `./tarnish.sh` in a source checkout works like `Tarnish.cmd`.
+- A CI workflow builds and tests Windows and Linux on every push and pull request.
+
 Tarnish now decompiles Go as well as Rust.
 
 ### Go
