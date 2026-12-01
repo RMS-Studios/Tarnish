@@ -12,6 +12,9 @@ param(
     [string]$Repo = ''
 )
 $ErrorActionPreference = 'Stop'
+# .NET file calls don't follow Set-Location, so pin -Out to the caller's folder
+# now. Paths go through Join-Path: this runs on Windows and Linux runners.
+if (-not [IO.Path]::IsPathRooted($Out)) { $Out = Join-Path (Get-Location).Path $Out }
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -22,7 +25,7 @@ $short = $Commit.Substring(0, 7)
 # --- what's new, from CHANGELOG.md ----------------------------------------------
 $changes = ''
 if (Test-Path CHANGELOG.md) {
-    $text = [IO.File]::ReadAllText("$root\CHANGELOG.md") -replace "`r`n", "`n"
+    $text = [IO.File]::ReadAllText((Join-Path $root 'CHANGELOG.md')) -replace "`r`n", "`n"
     $m = [regex]::Match($text, '(?ms)^## Unreleased[^\n]*\n(.*?)(?=^## |\z)')
     if ($m.Success) {
         # Demote headings one level so they sit under the release's own heading.

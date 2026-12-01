@@ -10,11 +10,11 @@ under a heading for that release (`## Tarnish <hash> (<date>)`) and leave
 
 ## Unreleased
 
+Tarnish now decompiles Go as well as Rust, and runs on Linux as well as Windows.
+
 ### Linux
 - Tarnish builds and runs on Linux (x64): releases now include `Tarnish-<hash>-linux-x64.tar.gz` with a `tarnish.sh` launcher, and `./tarnish.sh` in a source checkout works like `Tarnish.cmd`.
 - A CI workflow builds and tests Windows and Linux on every push and pull request.
-
-Tarnish now decompiles Go as well as Rust.
 
 ### Go
 - Every Go function gets its name, exact bounds and source file and line from Go's own function table (`runtime.pclntab`), even in binaries built with `-ldflags="-s -w"`. Works for Windows and Linux, Go 1.16 and later.
