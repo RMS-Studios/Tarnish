@@ -190,6 +190,204 @@ pub fn option_returns(lines: &mut [String]) -> bool {
     true
 }
 
+/// Standard-library plumbing, in the shape the source had it:
+/// - allocator noise: `RawVec<i32,alloc::alloc::Global>` -> `RawVec<i32>`,
+///   and the growth calls behind `push`/`extend` named `RawVec::grow_one`
+///   / `RawVec::reserve`
+/// - the MSVC unwind marker `uStack_48 = 0xfffffffffffffffe;` disappears
+/// - a `Vec`/`String` written field by field into the return slot becomes
+///   `return Vec::from_raw_parts(ptr, len, cap);`
+/// - with a hidden return slot, a final `return (T *)x;` is `return __ret;`
+/// - `?`: the branch that copies an `Err` out of a callee's `Result` into
+///   the return slot becomes `return Err(e);`
+pub fn std_plumbing(lines: Vec<String>) -> Vec<String> {
+    static RAWVEC: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"alloc::raw_vec::(?:RawVec<[^()]*?>|impl\$\d+)::(?:\w+::)*(grow_one|do_reserve_and_handle|reserve|finish_grow)(?:<[^()]*>)?\(").unwrap()
+    });
+    static MARKER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(\w+) = 0xfffffffffffffffe;$").unwrap());
+    let mut lines: Vec<String> = lines
+        .into_iter()
+        .map(|l| {
+            if !l.contains("alloc::") {
+                return l;
+            }
+            let l = l.replace(",alloc::alloc::Global", "").replace("<alloc::alloc::Global>", "");
+            RAWVEC
+                .replace_all(&l, |c: &regex::Captures| {
+                    let f = if &c[1] == "do_reserve_and_handle" { "reserve" } else { &c[1] };
+                    format!("RawVec::{f}(")
+                })
+                .into_owned()
+        })
+        .collect();
+
+    // Unwind markers nothing reads.
+    let markers: Vec<String> = lines.iter().filter_map(|l| MARKER.captures(l)).map(|c| c[1].to_string()).collect();
+    for m in markers {
+        let word = Regex::new(&format!(r"\b{}\b", regex::escape(&m))).unwrap();
+        let uses = lines.iter().filter(|l| word.is_match(l)).count();
+        let decl = lines.iter().filter(|l| word.is_match(l) && is_decl(l)).count();
+        if uses == 1 + decl {
+            lines.retain(|l| !word.is_match(l));
+        }
+    }
+
+    lines = raw_parts_returns(lines);
+    if lines.iter().any(|l| l.contains("__ret")) {
+        static RET_CAST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s*)return \([^()]*\*\).+;$").unwrap());
+        for l in lines.iter_mut() {
+            if let Some(c) = RET_CAST.captures(l) {
+                *l = format!("{}return __ret;", &c[1]);
+            }
+        }
+    }
+    err_propagation(lines)
+}
+
+fn is_decl(l: &str) -> bool {
+    static DECL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^  [A-Za-z_&\[(][^=;()]*?[ *]\w+;$").unwrap());
+    DECL.is_match(l)
+}
+
+/// `__ret->len = A; __ret->buf.inner.cap.0 = B; __ret->buf.inner.ptr.pointer = C;`
+/// (any order, `vec.` in front for a `String`), then `return x;` ->
+/// `return Vec::from_raw_parts(C, A, B);`
+fn raw_parts_returns(lines: Vec<String>) -> Vec<String> {
+    static FIELD: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^(\s*)__ret(?:->|\.)(vec\.)?(len|buf\.inner\.cap\.0|buf\.inner\.ptr\.pointer) = (.+);$").unwrap()
+    });
+    static CAST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\([^()]*\)").unwrap());
+    let mut out: Vec<String> = Vec::with_capacity(lines.len());
+    let mut i = 0;
+    while i < lines.len() {
+        let group: Vec<_> = lines[i..].iter().take(3).map_while(|l| FIELD.captures(l)).collect();
+        let ok = group.len() == 3
+            && group.iter().all(|g| g.get(2).is_some() == group[0].get(2).is_some())
+            && ["len", "buf.inner.cap.0", "buf.inner.ptr.pointer"].iter().all(|f| group.iter().any(|g| &g[3] == *f));
+        if !ok {
+            out.push(lines[i].clone());
+            i += 1;
+            continue;
+        }
+        let get = |f: &str| {
+            let v = group.iter().find(|g| &g[3] == f).map(|g| g[4].to_string()).unwrap_or_default();
+            CAST.replace(&v, "").trim().to_string()
+        };
+        let ty = if group[0].get(2).is_some() { "String" } else { "Vec" };
+        let indent = group[0][1].to_string();
+        let value = format!("{ty}::from_raw_parts({}, {}, {})", get("buf.inner.ptr.pointer"), get("len"), get("buf.inner.cap.0"));
+        let next_is_return = lines.get(i + 3).is_some_and(|l| l.trim_start().starts_with("return ") || l.trim() == "return;");
+        if next_is_return {
+            out.push(format!("{indent}return {value};"));
+            i += 4;
+        } else {
+            out.push(format!("{indent}__ret = {value};"));
+            i += 3;
+        }
+    }
+    out
+}
+
+/// `?` on a `Result`: after `f(&r, ..)`, the arm of `if (matches!(r, Ok))`
+/// that only copies `r` into the return slot is `return Err(r.Err.0);`.
+fn err_propagation(lines: Vec<String>) -> Vec<String> {
+    static IF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s*)if \((!?)matches!\((\w+), (Ok|Err)\)\) \{$").unwrap());
+    let block_end = |lines: &[String], open: usize, indent: &str| -> Option<usize> {
+        let close = format!("{indent}}}");
+        (open + 1..lines.len()).find(|&j| lines[j] == close)
+    };
+    let mut lines = lines;
+    let mut i = 0;
+    while i < lines.len() {
+        let Some(m) = IF.captures(&lines[i]) else {
+            i += 1;
+            continue;
+        };
+        let indent = m[1].to_string();
+        let var = m[3].to_string();
+        let then_is_ok = m[2].is_empty() == (&m[4] == "Ok");
+        let Some(then_end) = block_end(&lines, i, &indent) else {
+            i += 1;
+            continue;
+        };
+        let range = if then_is_ok {
+            let has_else = lines.get(then_end + 1).is_some_and(|l| *l == format!("{indent}else {{"));
+            has_else.then(|| block_end(&lines, then_end + 1, &indent)).flatten().map(|else_end| (then_end + 2, else_end))
+        } else {
+            Some((i + 1, then_end))
+        };
+        if let Some((from, to)) = range {
+            if is_err_copy(&lines[from..to], &var) {
+                let field = if lines[from..to].iter().any(|l| l.contains(&format!("{var}.Err.0"))) { ".Err.0" } else { "" };
+                lines.splice(from..to, [format!("{indent}  return Err({var}{field}); // ?")]);
+            }
+        }
+        i += 1;
+    }
+    lines
+}
+
+/// Every statement copies part of `var` into the return slot (or into a
+/// temporary), and at least one writes the slot.
+fn is_err_copy(block: &[String], var: &str) -> bool {
+    let word = Regex::new(&format!(r"\b{}\b", regex::escape(var))).unwrap();
+    let stmts: Vec<&str> = block.iter().map(|l| l.trim()).filter(|l| !l.is_empty() && *l != ";").collect();
+    if stmts.is_empty() {
+        return false;
+    }
+    let mut writes_ret = false;
+    for s in stmts {
+        let s = s.trim_end_matches(';').trim();
+        let Some((lhs, rhs)) = s.split_once(" = ") else { return false };
+        // Plain copies only: casts and CONCATs of `var`'s parts, no calls.
+        let call = rhs.match_indices('(').any(|(k, _)| {
+            let before = &rhs[..k];
+            let w = before.rsplit(|c: char| !(c.is_alphanumeric() || c == '_')).next().unwrap_or("");
+            !w.is_empty() && !w.starts_with("CONCAT")
+        });
+        if !word.is_match(rhs) || call {
+            return false;
+        }
+        if lhs.contains("__ret") {
+            writes_ret = true;
+        } else if !lhs.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            return false;
+        }
+    }
+    writes_ret
+}
+
+/// Last touches on returns through the hidden return slot:
+/// - in a function returning `Result<T, String>`, a `String` stored straight
+///   into the slot (`__ret = format!(..)`) is the `Err` (the `Ok` tag lives in
+///   the `String`'s capacity niche)
+/// - `__ret = v;` right before `return __ret;` is `return v;`
+pub fn tidy_returns(lines: Vec<String>) -> Vec<String> {
+    static STORE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s*)__ret = (.+);$").unwrap());
+    let string_err = lines.iter().any(|l| l.starts_with("fn ") && l.ends_with(", String>") && l.contains("-> Result<"));
+    let mut out: Vec<String> = Vec::with_capacity(lines.len());
+    let mut i = 0;
+    while i < lines.len() {
+        if let Some(m) = STORE.captures(&lines[i]) {
+            let mut v = m[2].to_string();
+            if string_err && v.starts_with("format!(") {
+                v = format!("Err({v})");
+            }
+            if lines.get(i + 1).is_some_and(|n| n.trim() == "return __ret;") {
+                out.push(format!("{}return {v};", &m[1]));
+                i += 2;
+                continue;
+            }
+            out.push(format!("{}__ret = {v};", &m[1]));
+            i += 1;
+            continue;
+        }
+        out.push(lines[i].clone());
+        i += 1;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

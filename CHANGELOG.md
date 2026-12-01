@@ -10,6 +10,24 @@ under a heading for that release (`## Tarnish <hash> (<date>)`) and leave
 
 ## Unreleased
 
+### Rust
+- `println!`, `print!`, `eprintln!` and `format!` come back with their format strings and arguments: `println!("{} = {}", param_1, param_2)` and `Err(format!("out of range: {}", n))` instead of a call with an argument array built on the stack. Tarnish reads rustc's compact format templates, including width, precision and flags (`{:.2}`, `{:08x}`).
+- `?` on a `Result`: the branch that copies the error out of the callee's result is `return Err(e); // ?`.
+- A `Vec` or `String` returned through the hidden return slot is `return Vec::from_raw_parts(ptr, len, cap)`; growth calls read `RawVec::grow_one` / `RawVec::reserve`, without allocator noise in the names. MSVC's unwind marker stores are gone.
+- Standard-library functions no longer lose their arguments with a PDB: Rust's std is shipped with line tables only, which gives every function the placeholder type `void ()`. Tarnish used to lock that in, so calls showed as `_print()` and panics as `panic!("...", _, _)`; panics now show their real values, like `the len is {} but the index is {}", len, i`.
+- Fixed: a function returning `HashMap` hung the decompiler. std's `HashMap` wraps hashbrown's, both shortened to the same name, which made a struct that contains itself; clashing type names now get their crate in front (`hashbrown::HashMap<..>`).
+- Fixed: functions with an argument split between the last register and the stack (a fourth `&str` on Windows, as in `fn f(a: &str, b: &str) -> Result<..>`) lost their PDB signature.
+- Long return types no longer break the `fn name(..) -> T` signature.
+
+### Go
+- Stripped Go binaries get the standard library's signatures: calls into about 2,000 exported functions and methods (`strings`, `fmt`, `os`, `strconv`, `time`, `net/http`, ...) are typed, so `strings.TrimSpace(s)` takes and returns a `string` and `strconv.Atoi` returns `(int, error)`. The table is `crates/tarnish/src/gostd.tsv`, written by `scripts/gostd`.
+- Stripped functions' own signatures are filled in from how their bodies use them: two words only ever read as a string become a `string` parameter, `return p, len(p), cap(p)` becomes a slice result, and string returns a `string` result. `func main.greet(param_1 undef8, param_2 undef8) (undef8, undef8)` is now `func main.greet(param_1 string) string`.
+- `append` reads as `out = append(out, i * i)` instead of the length bump, `growslice` call and store it compiles to.
+- `fmt.Println("rect", w, h)`: the `...any` arguments the compiler builds on the stack, one type and data word at a time, are put back as arguments. `fmt.Fprintln(os.Stdout, ...)` is shown as the `fmt.Println(...)` it came from (same for `Print` and `Printf`).
+- Interface method calls keep their results: `t += s.Area()` used to lose the `float64` because the engine saw an indirect call with no prototype. The method's signature now comes from the interface's type descriptor and is set on each such call.
+- Slices, strings and interfaces assigned a field at a time are assigned whole: `s = text`, `x = arr[:5]`, `w = io.Writer(os.Stdout)`, `return "", main.ErrEmpty`. String literals and other temporaries used once are put back where they are used.
+- `main.main` and package initialisers no longer appear to return whatever their last call returned. Write barriers are dropped in stripped binaries too.
+
 ## Tarnish 98d14a9 (2026-12-01)
 
 Tarnish now decompiles Go as well as Rust, and runs on Linux as well as Windows.

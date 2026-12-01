@@ -86,6 +86,53 @@ pub fn checksum(data: &[u8]) -> u32 {
     h
 }
 
+#[inline(never)]
+pub fn evens(v: &[i32]) -> Vec<i32> {
+    let mut out = Vec::new();
+    for &x in v {
+        if x % 2 == 0 {
+            out.push(x * 10);
+        }
+    }
+    out
+}
+
+#[inline(never)]
+pub fn greet(name: &str, times: usize) -> String {
+    let mut s = String::from("hi ");
+    s.push_str(name);
+    for _ in 0..times {
+        s.push('!');
+    }
+    s
+}
+
+#[inline(never)]
+pub fn report(label: &str, n: u32) {
+    println!("{label} = {n}");
+}
+
+#[inline(never)]
+pub fn pick(v: &[u32], i: usize) -> u32 {
+    v[i] + v[i + 1]
+}
+
+#[inline(never)]
+pub fn word_count(text: &str) -> std::collections::HashMap<&str, u32> {
+    let mut m = std::collections::HashMap::new();
+    for w in text.split_whitespace() {
+        *m.entry(w).or_insert(0) += 1;
+    }
+    m
+}
+
+#[inline(never)]
+pub fn add_ports(a: &str, b: &str) -> Result<u32, String> {
+    let x = parse_port(a)?;
+    let y = parse_port(b)?;
+    Ok(x as u32 + y as u32)
+}
+
 fn main() {
     let shapes = [Shape::Circle { r: 2.0 }, Shape::Rect { w: 3.0, h: 4.0 }, Shape::Empty];
     let total: f64 = shapes.iter().map(|s| area(black_box(*s))).sum();
@@ -106,4 +153,10 @@ fn main() {
     println!("checksum: {:08x}", checksum(black_box(b"tarnish")));
     println!("word: {}", nth_word(black_box("ink and salt"), black_box(2)));
     println!("per item: {}", per_item(black_box(12), black_box(5)));
+    println!("evens: {:?}", evens(black_box(&[1, 2, 3, 4])));
+    println!("{}", greet(black_box("sam"), black_box(3)));
+    report(black_box("ink"), black_box(7));
+    println!("pick: {}", pick(black_box(&[1, 2, 3]), black_box(1)));
+    println!("words: {}", word_count(black_box("a b a")).len());
+    println!("ports: {:?}", add_ports(black_box("80"), black_box("443")));
 }

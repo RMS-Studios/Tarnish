@@ -293,7 +293,19 @@ static Address storage_for(Architecture *arch, const Element *el, int4 size) {
   std::string reg;
   int4 total = 0;
   while (std::getline(list, reg, ',')) {
-    pieces.push_back(arch->translate->getRegister(reg));
+    // "stack:OFFSET:SIZE" is a piece in the incoming stack frame, for a
+    // value split between the last argument register and the stack.
+    if (reg.rfind("stack:", 0) == 0) {
+      size_t colon = reg.find(':', 6);
+      if (colon == std::string::npos) throw LowlevelError("bad stack piece " + reg);
+      VarnodeData vd;
+      vd.space = arch->getStackSpace();
+      vd.offset = std::stoull(reg.substr(6, colon - 6), nullptr, 0);
+      vd.size = (uint4)std::stoul(reg.substr(colon + 1), nullptr, 0);
+      pieces.push_back(vd);
+    } else {
+      pieces.push_back(arch->translate->getRegister(reg));
+    }
     total += pieces.back().size;
   }
   if (pieces.empty()) throw LowlevelError("no storage given");
@@ -420,6 +432,62 @@ int tarnish_set_signature(void *p, uint64_t addr, const char *xml, char **err) {
     if (ret_set) proto.setOutputLock(true);
     if (!infer_inputs) proto.setInputLock(true);
     proto.setModelLock(true);
+    return 0;
+  } catch (LowlevelError &e) {
+    *err = dup_string(e.explain);
+  } catch (std::exception &e) {
+    *err = dup_string(e.what());
+  }
+  return 1;
+}
+
+// Gives one call instruction inside a function its own prototype, in the same
+// <sig> format as tarnish_set_signature (ret and params with exact storage).
+// For indirect calls whose target the code can't name, such as Go's interface
+// method calls through an itab. Takes effect the next time func_addr is
+// decompiled; the override survives re-analysis.
+int tarnish_set_call_signature(void *p, uint64_t func_addr, uint64_t call_addr, const char *xml, char **err) {
+  Ctx *ctx = (Ctx *)p;
+  *err = nullptr;
+  if (ctx->arch == nullptr) {
+    *err = dup_string("engine not initialized");
+    return 1;
+  }
+  Architecture *arch = ctx->arch;
+  try {
+    DocumentStorage docs;
+    std::istringstream in(xml);
+    const Element *root = docs.parseDocument(in)->getRoot();
+    Funcdata *fd = function_at(arch, func_addr);
+    FuncProto *proto = new FuncProto();
+    proto->setInternal(arch->defaultfp, arch->types->getTypeVoid());
+    ProtoStore *store = (*proto).*get(FuncProtoStore());
+    int4 slot = 0;
+    bool ret_set = false;
+    for (const Element *el : root->getChildren()) {
+      Datatype *dt = type_of(arch, el);
+      if (el->getName() == "ret") {
+        ParameterPieces out;
+        out.flags = ParameterPieces::typelock;
+        out.type = dt;
+        out.addr = dt->getMetatype() == TYPE_VOID ? Address() : storage_for(arch, el, dt->getSize());
+        proto->setOutput(out);
+        ret_set = true;
+      } else if (el->getName() == "param") {
+        ParameterPieces pin;
+        pin.type = dt;
+        pin.flags = ParameterPieces::typelock;
+        pin.addr = storage_for(arch, el, dt->getSize());
+        std::string name;
+        for (int4 i = 0; i < el->getNumAttributes(); ++i)
+          if (el->getAttributeName(i) == "name") name = el->getAttributeValue(i);
+        store->setInput(slot++, name, pin);
+      }
+    }
+    if (ret_set) proto->setOutputLock(true);
+    proto->setInputLock(true);
+    proto->setModelLock(true);
+    fd->getOverride().insertProtoOverride(Address(arch->getDefaultCodeSpace(), call_addr), proto);
     return 0;
   } catch (LowlevelError &e) {
     *err = dup_string(e.explain);

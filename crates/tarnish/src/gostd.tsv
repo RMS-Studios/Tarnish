@@ -1,0 +1,2012 @@
+bufio.(*Reader).Buffered	b:*bufio.Reader:p	int:i8
+bufio.(*Reader).Discard	b:*bufio.Reader:p;n:int:i8	int:i8;error:i
+bufio.(*Reader).Peek	b:*bufio.Reader:p;n:int:i8	[]byte:l;error:i
+bufio.(*Reader).Read	b:*bufio.Reader:p;p:[]byte:l	int:i8;error:i
+bufio.(*Reader).ReadByte	b:*bufio.Reader:p	byte:u1;error:i
+bufio.(*Reader).ReadBytes	b:*bufio.Reader:p;delim:byte:u1	[]byte:l;error:i
+bufio.(*Reader).ReadLine	b:*bufio.Reader:p	[]byte:l;bool:b;error:i
+bufio.(*Reader).ReadRune	b:*bufio.Reader:p	rune:i4;int:i8;error:i
+bufio.(*Reader).ReadSlice	b:*bufio.Reader:p;delim:byte:u1	[]byte:l;error:i
+bufio.(*Reader).ReadString	b:*bufio.Reader:p;delim:byte:u1	string:s;error:i
+bufio.(*Reader).Reset	b:*bufio.Reader:p;r:io.Reader:i	
+bufio.(*Reader).Size	b:*bufio.Reader:p	int:i8
+bufio.(*Reader).UnreadByte	b:*bufio.Reader:p	error:i
+bufio.(*Reader).UnreadRune	b:*bufio.Reader:p	error:i
+bufio.(*Reader).WriteTo	b:*bufio.Reader:p;w:io.Writer:i	int64:i8;error:i
+bufio.(*Scanner).Buffer	s:*bufio.Scanner:p;buf:[]byte:l;max:int:i8	
+bufio.(*Scanner).Bytes	s:*bufio.Scanner:p	[]byte:l
+bufio.(*Scanner).Err	s:*bufio.Scanner:p	error:i
+bufio.(*Scanner).Scan	s:*bufio.Scanner:p	bool:b
+bufio.(*Scanner).Split	s:*bufio.Scanner:p;split:bufio.SplitFunc:p	
+bufio.(*Scanner).Text	s:*bufio.Scanner:p	string:s
+bufio.(*Writer).Available	b:*bufio.Writer:p	int:i8
+bufio.(*Writer).AvailableBuffer	b:*bufio.Writer:p	[]byte:l
+bufio.(*Writer).Buffered	b:*bufio.Writer:p	int:i8
+bufio.(*Writer).Flush	b:*bufio.Writer:p	error:i
+bufio.(*Writer).ReadFrom	b:*bufio.Writer:p;r:io.Reader:i	int64:i8;error:i
+bufio.(*Writer).Reset	b:*bufio.Writer:p;w:io.Writer:i	
+bufio.(*Writer).Size	b:*bufio.Writer:p	int:i8
+bufio.(*Writer).Write	b:*bufio.Writer:p;p:[]byte:l	int:i8;error:i
+bufio.(*Writer).WriteByte	b:*bufio.Writer:p;c:byte:u1	error:i
+bufio.(*Writer).WriteRune	b:*bufio.Writer:p;r:rune:i4	int:i8;error:i
+bufio.(*Writer).WriteString	b:*bufio.Writer:p;s:string:s	int:i8;error:i
+bufio.NewReadWriter	r:*bufio.Reader:p;w:*bufio.Writer:p	*bufio.ReadWriter:p
+bufio.NewReader	rd:io.Reader:i	*bufio.Reader:p
+bufio.NewReaderSize	rd:io.Reader:i;size:int:i8	*bufio.Reader:p
+bufio.NewScanner	r:io.Reader:i	*bufio.Scanner:p
+bufio.NewWriter	w:io.Writer:i	*bufio.Writer:p
+bufio.NewWriterSize	w:io.Writer:i;size:int:i8	*bufio.Writer:p
+bufio.ScanBytes	data:[]byte:l;atEOF:bool:b	int:i8;[]byte:l;error:i
+bufio.ScanLines	data:[]byte:l;atEOF:bool:b	int:i8;[]byte:l;error:i
+bufio.ScanRunes	data:[]byte:l;atEOF:bool:b	int:i8;[]byte:l;error:i
+bufio.ScanWords	data:[]byte:l;atEOF:bool:b	int:i8;[]byte:l;error:i
+bytes.(*Buffer).Available	b:*bytes.Buffer:p	int:i8
+bytes.(*Buffer).AvailableBuffer	b:*bytes.Buffer:p	[]byte:l
+bytes.(*Buffer).Bytes	b:*bytes.Buffer:p	[]byte:l
+bytes.(*Buffer).Cap	b:*bytes.Buffer:p	int:i8
+bytes.(*Buffer).Grow	b:*bytes.Buffer:p;n:int:i8	
+bytes.(*Buffer).Len	b:*bytes.Buffer:p	int:i8
+bytes.(*Buffer).Next	b:*bytes.Buffer:p;n:int:i8	[]byte:l
+bytes.(*Buffer).Peek	b:*bytes.Buffer:p;n:int:i8	[]byte:l;error:i
+bytes.(*Buffer).Read	b:*bytes.Buffer:p;p:[]byte:l	int:i8;error:i
+bytes.(*Buffer).ReadByte	b:*bytes.Buffer:p	byte:u1;error:i
+bytes.(*Buffer).ReadBytes	b:*bytes.Buffer:p;delim:byte:u1	[]byte:l;error:i
+bytes.(*Buffer).ReadFrom	b:*bytes.Buffer:p;r:io.Reader:i	int64:i8;error:i
+bytes.(*Buffer).ReadRune	b:*bytes.Buffer:p	rune:i4;int:i8;error:i
+bytes.(*Buffer).ReadString	b:*bytes.Buffer:p;delim:byte:u1	string:s;error:i
+bytes.(*Buffer).Reset	b:*bytes.Buffer:p	
+bytes.(*Buffer).String	b:*bytes.Buffer:p	string:s
+bytes.(*Buffer).Truncate	b:*bytes.Buffer:p;n:int:i8	
+bytes.(*Buffer).UnreadByte	b:*bytes.Buffer:p	error:i
+bytes.(*Buffer).UnreadRune	b:*bytes.Buffer:p	error:i
+bytes.(*Buffer).Write	b:*bytes.Buffer:p;p:[]byte:l	int:i8;error:i
+bytes.(*Buffer).WriteByte	b:*bytes.Buffer:p;c:byte:u1	error:i
+bytes.(*Buffer).WriteRune	b:*bytes.Buffer:p;r:rune:i4	int:i8;error:i
+bytes.(*Buffer).WriteString	b:*bytes.Buffer:p;s:string:s	int:i8;error:i
+bytes.(*Buffer).WriteTo	b:*bytes.Buffer:p;w:io.Writer:i	int64:i8;error:i
+bytes.(*Reader).Len	r:*bytes.Reader:p	int:i8
+bytes.(*Reader).Read	r:*bytes.Reader:p;b:[]byte:l	int:i8;error:i
+bytes.(*Reader).ReadAt	r:*bytes.Reader:p;b:[]byte:l;off:int64:i8	int:i8;error:i
+bytes.(*Reader).ReadByte	r:*bytes.Reader:p	byte:u1;error:i
+bytes.(*Reader).ReadRune	r:*bytes.Reader:p	rune:i4;int:i8;error:i
+bytes.(*Reader).Reset	r:*bytes.Reader:p;b:[]byte:l	
+bytes.(*Reader).Seek	r:*bytes.Reader:p;offset:int64:i8;whence:int:i8	int64:i8;error:i
+bytes.(*Reader).Size	r:*bytes.Reader:p	int64:i8
+bytes.(*Reader).UnreadByte	r:*bytes.Reader:p	error:i
+bytes.(*Reader).UnreadRune	r:*bytes.Reader:p	error:i
+bytes.(*Reader).WriteTo	r:*bytes.Reader:p;w:io.Writer:i	int64:i8;error:i
+bytes.Clone	b:[]byte:l	[]byte:l
+bytes.Compare	a:[]byte:l;b:[]byte:l	int:i8
+bytes.Contains	b:[]byte:l;subslice:[]byte:l	bool:b
+bytes.ContainsAny	b:[]byte:l;chars:string:s	bool:b
+bytes.ContainsFunc	b:[]byte:l;f:func(rune) bool:p	bool:b
+bytes.ContainsRune	b:[]byte:l;r:rune:i4	bool:b
+bytes.Count	s:[]byte:l;sep:[]byte:l	int:i8
+bytes.Cut	s:[]byte:l;sep:[]byte:l	[]byte:l;[]byte:l;bool:b
+bytes.CutLast	s:[]byte:l;sep:[]byte:l	[]byte:l;[]byte:l;bool:b
+bytes.CutPrefix	s:[]byte:l;prefix:[]byte:l	[]byte:l;bool:b
+bytes.CutSuffix	s:[]byte:l;suffix:[]byte:l	[]byte:l;bool:b
+bytes.Equal	a:[]byte:l;b:[]byte:l	bool:b
+bytes.EqualFold	s:[]byte:l;t:[]byte:l	bool:b
+bytes.Fields	s:[]byte:l	[][]byte:l
+bytes.FieldsFunc	s:[]byte:l;f:func(rune) bool:p	[][]byte:l
+bytes.FieldsFuncSeq	s:[]byte:l;f:func(rune) bool:p	iter.Seq[[]byte]:p
+bytes.FieldsSeq	s:[]byte:l	iter.Seq[[]byte]:p
+bytes.HasPrefix	s:[]byte:l;prefix:[]byte:l	bool:b
+bytes.HasSuffix	s:[]byte:l;suffix:[]byte:l	bool:b
+bytes.Index	s:[]byte:l;sep:[]byte:l	int:i8
+bytes.IndexAny	s:[]byte:l;chars:string:s	int:i8
+bytes.IndexByte	b:[]byte:l;c:byte:u1	int:i8
+bytes.IndexFunc	s:[]byte:l;f:func(r rune) bool:p	int:i8
+bytes.IndexRune	s:[]byte:l;r:rune:i4	int:i8
+bytes.Join	s:[][]byte:l;sep:[]byte:l	[]byte:l
+bytes.LastIndex	s:[]byte:l;sep:[]byte:l	int:i8
+bytes.LastIndexAny	s:[]byte:l;chars:string:s	int:i8
+bytes.LastIndexByte	s:[]byte:l;c:byte:u1	int:i8
+bytes.LastIndexFunc	s:[]byte:l;f:func(r rune) bool:p	int:i8
+bytes.Lines	s:[]byte:l	iter.Seq[[]byte]:p
+bytes.Map	mapping:func(r rune) rune:p;s:[]byte:l	[]byte:l
+bytes.NewBuffer	buf:[]byte:l	*bytes.Buffer:p
+bytes.NewBufferString	s:string:s	*bytes.Buffer:p
+bytes.NewReader	b:[]byte:l	*bytes.Reader:p
+bytes.Repeat	b:[]byte:l;count:int:i8	[]byte:l
+bytes.Replace	s:[]byte:l;old:[]byte:l;new:[]byte:l;n:int:i8	[]byte:l
+bytes.ReplaceAll	s:[]byte:l;old:[]byte:l;new:[]byte:l	[]byte:l
+bytes.Runes	s:[]byte:l	[]rune:l
+bytes.Split	s:[]byte:l;sep:[]byte:l	[][]byte:l
+bytes.SplitAfter	s:[]byte:l;sep:[]byte:l	[][]byte:l
+bytes.SplitAfterN	s:[]byte:l;sep:[]byte:l;n:int:i8	[][]byte:l
+bytes.SplitAfterSeq	s:[]byte:l;sep:[]byte:l	iter.Seq[[]byte]:p
+bytes.SplitN	s:[]byte:l;sep:[]byte:l;n:int:i8	[][]byte:l
+bytes.SplitSeq	s:[]byte:l;sep:[]byte:l	iter.Seq[[]byte]:p
+bytes.Title	s:[]byte:l	[]byte:l
+bytes.ToLower	s:[]byte:l	[]byte:l
+bytes.ToLowerSpecial	c:unicode.SpecialCase:l;s:[]byte:l	[]byte:l
+bytes.ToTitle	s:[]byte:l	[]byte:l
+bytes.ToTitleSpecial	c:unicode.SpecialCase:l;s:[]byte:l	[]byte:l
+bytes.ToUpper	s:[]byte:l	[]byte:l
+bytes.ToUpperSpecial	c:unicode.SpecialCase:l;s:[]byte:l	[]byte:l
+bytes.ToValidUTF8	s:[]byte:l;replacement:[]byte:l	[]byte:l
+bytes.Trim	s:[]byte:l;cutset:string:s	[]byte:l
+bytes.TrimFunc	s:[]byte:l;f:func(r rune) bool:p	[]byte:l
+bytes.TrimLeft	s:[]byte:l;cutset:string:s	[]byte:l
+bytes.TrimLeftFunc	s:[]byte:l;f:func(r rune) bool:p	[]byte:l
+bytes.TrimPrefix	s:[]byte:l;prefix:[]byte:l	[]byte:l
+bytes.TrimRight	s:[]byte:l;cutset:string:s	[]byte:l
+bytes.TrimRightFunc	s:[]byte:l;f:func(r rune) bool:p	[]byte:l
+bytes.TrimSpace	s:[]byte:l	[]byte:l
+bytes.TrimSuffix	s:[]byte:l;suffix:[]byte:l	[]byte:l
+context.AfterFunc	ctx:context.Context:i;f:func():p	func() bool:p
+context.Background		context.Context:i
+context.Cause	c:context.Context:i	error:i
+context.TODO		context.Context:i
+context.WithCancel	parent:context.Context:i	context.Context:i;context.CancelFunc:p
+context.WithCancelCause	parent:context.Context:i	context.Context:i;context.CancelCauseFunc:p
+context.WithDeadline	parent:context.Context:i;d:time.Time:{u8,i8,p}	context.Context:i;context.CancelFunc:p
+context.WithDeadlineCause	parent:context.Context:i;d:time.Time:{u8,i8,p};cause:error:i	context.Context:i;context.CancelFunc:p
+context.WithTimeout	parent:context.Context:i;timeout:time.Duration:i8	context.Context:i;context.CancelFunc:p
+context.WithTimeoutCause	parent:context.Context:i;timeout:time.Duration:i8;cause:error:i	context.Context:i;context.CancelFunc:p
+context.WithValue	parent:context.Context:i;key:any:i;val:any:i	context.Context:i
+context.WithoutCancel	parent:context.Context:i	context.Context:i
+crypto/md5.New		hash.Hash:i
+crypto/rand.Int	rand:io.Reader:i;max:*big.Int:p	*big.Int:p;error:i
+crypto/rand.Prime	r:io.Reader:i;bits:int:i8	*big.Int:p;error:i
+crypto/rand.Read	b:[]byte:l	int:i8;error:i
+crypto/rand.Text		string:s
+crypto/sha1.New		hash.Hash:i
+crypto/sha256.New		hash.Hash:i
+crypto/sha256.New224		hash.Hash:i
+crypto/sha512.New		hash.Hash:i
+crypto/sha512.New384		hash.Hash:i
+crypto/sha512.New512_224		hash.Hash:i
+crypto/sha512.New512_256		hash.Hash:i
+encoding/base64.(*Encoding).AppendDecode	enc:*base64.Encoding:p;dst:[]byte:l;src:[]byte:l	[]byte:l;error:i
+encoding/base64.(*Encoding).AppendEncode	enc:*base64.Encoding:p;dst:[]byte:l;src:[]byte:l	[]byte:l
+encoding/base64.(*Encoding).Decode	enc:*base64.Encoding:p;dst:[]byte:l;src:[]byte:l	int:i8;error:i
+encoding/base64.(*Encoding).DecodeString	enc:*base64.Encoding:p;s:string:s	[]byte:l;error:i
+encoding/base64.(*Encoding).DecodedLen	enc:*base64.Encoding:p;n:int:i8	int:i8
+encoding/base64.(*Encoding).Encode	enc:*base64.Encoding:p;dst:[]byte:l;src:[]byte:l	
+encoding/base64.(*Encoding).EncodeToString	enc:*base64.Encoding:p;src:[]byte:l	string:s
+encoding/base64.(*Encoding).EncodedLen	enc:*base64.Encoding:p;n:int:i8	int:i8
+encoding/base64.CorruptInputError.Error	e:base64.CorruptInputError:i8	string:s
+encoding/base64.NewDecoder	enc:*base64.Encoding:p;r:io.Reader:i	io.Reader:i
+encoding/base64.NewEncoder	enc:*base64.Encoding:p;w:io.Writer:i	io.WriteCloser:i
+encoding/base64.NewEncoding	encoder:string:s	*base64.Encoding:p
+encoding/binary.Append	buf:[]byte:l;order:binary.ByteOrder:i;data:any:i	[]byte:l;error:i
+encoding/binary.AppendUvarint	buf:[]byte:l;x:uint64:u8	[]byte:l
+encoding/binary.AppendVarint	buf:[]byte:l;x:int64:i8	[]byte:l
+encoding/binary.Decode	buf:[]byte:l;order:binary.ByteOrder:i;data:any:i	int:i8;error:i
+encoding/binary.Encode	buf:[]byte:l;order:binary.ByteOrder:i;data:any:i	int:i8;error:i
+encoding/binary.PutUvarint	buf:[]byte:l;x:uint64:u8	int:i8
+encoding/binary.PutVarint	buf:[]byte:l;x:int64:i8	int:i8
+encoding/binary.Read	r:io.Reader:i;order:binary.ByteOrder:i;data:any:i	error:i
+encoding/binary.ReadUvarint	r:io.ByteReader:i	uint64:u8;error:i
+encoding/binary.ReadVarint	r:io.ByteReader:i	int64:i8;error:i
+encoding/binary.Size	v:any:i	int:i8
+encoding/binary.Uvarint	buf:[]byte:l	uint64:u8;int:i8
+encoding/binary.Varint	buf:[]byte:l	int64:i8;int:i8
+encoding/binary.Write	w:io.Writer:i;order:binary.ByteOrder:i;data:any:i	error:i
+encoding/csv.(*ParseError).Error	e:*csv.ParseError:p	string:s
+encoding/csv.(*ParseError).Unwrap	e:*csv.ParseError:p	error:i
+encoding/csv.(*Reader).FieldPos	r:*csv.Reader:p;field:int:i8	int:i8;int:i8
+encoding/csv.(*Reader).InputOffset	r:*csv.Reader:p	int64:i8
+encoding/csv.(*Reader).Read	r:*csv.Reader:p	[]string:l;error:i
+encoding/csv.(*Reader).ReadAll	r:*csv.Reader:p	[][]string:l;error:i
+encoding/csv.(*Writer).Error	w:*csv.Writer:p	error:i
+encoding/csv.(*Writer).Flush	w:*csv.Writer:p	
+encoding/csv.(*Writer).Write	w:*csv.Writer:p;record:[]string:l	error:i
+encoding/csv.(*Writer).WriteAll	w:*csv.Writer:p;records:[][]string:l	error:i
+encoding/csv.NewReader	r:io.Reader:i	*csv.Reader:p
+encoding/csv.NewWriter	w:io.Writer:i	*csv.Writer:p
+encoding/hex.AppendDecode	dst:[]byte:l;src:[]byte:l	[]byte:l;error:i
+encoding/hex.AppendEncode	dst:[]byte:l;src:[]byte:l	[]byte:l
+encoding/hex.Decode	dst:[]byte:l;src:[]byte:l	int:i8;error:i
+encoding/hex.DecodeString	s:string:s	[]byte:l;error:i
+encoding/hex.DecodedLen	x:int:i8	int:i8
+encoding/hex.Dump	data:[]byte:l	string:s
+encoding/hex.Dumper	w:io.Writer:i	io.WriteCloser:i
+encoding/hex.Encode	dst:[]byte:l;src:[]byte:l	int:i8
+encoding/hex.EncodeToString	src:[]byte:l	string:s
+encoding/hex.EncodedLen	n:int:i8	int:i8
+encoding/hex.InvalidByteError.Error	e:hex.InvalidByteError:u1	string:s
+encoding/hex.NewDecoder	r:io.Reader:i	io.Reader:i
+encoding/hex.NewEncoder	w:io.Writer:i	io.Writer:i
+encoding/json.(*Decoder).Buffered	dec:*json.Decoder:p	io.Reader:i
+encoding/json.(*Decoder).Decode	dec:*json.Decoder:p;v:any:i	error:i
+encoding/json.(*Decoder).DisallowUnknownFields	dec:*json.Decoder:p	
+encoding/json.(*Decoder).InputOffset	dec:*json.Decoder:p	int64:i8
+encoding/json.(*Decoder).More	dec:*json.Decoder:p	bool:b
+encoding/json.(*Decoder).Token	dec:*json.Decoder:p	json.Token:i;error:i
+encoding/json.(*Decoder).UseNumber	dec:*json.Decoder:p	
+encoding/json.(*Encoder).Encode	enc:*json.Encoder:p;v:any:i	error:i
+encoding/json.(*Encoder).SetEscapeHTML	enc:*json.Encoder:p;on:bool:b	
+encoding/json.(*Encoder).SetIndent	enc:*json.Encoder:p;prefix:string:s;indent:string:s	
+encoding/json.(*InvalidUTF8Error).Error	e:*json.InvalidUTF8Error:p	string:s
+encoding/json.(*InvalidUnmarshalError).Error	e:*json.InvalidUnmarshalError:p	string:s
+encoding/json.(*MarshalerError).Error	e:*json.MarshalerError:p	string:s
+encoding/json.(*MarshalerError).Unwrap	e:*json.MarshalerError:p	error:i
+encoding/json.(*Number).UnmarshalJSONFrom	n:*json.Number:p;dec:*jsontext.Decoder:p	error:i
+encoding/json.(*SyntaxError).Error	e:*json.SyntaxError:p	string:s
+encoding/json.(*UnmarshalFieldError).Error	e:*json.UnmarshalFieldError:p	string:s
+encoding/json.(*UnmarshalTypeError).Error	e:*json.UnmarshalTypeError:p	string:s
+encoding/json.(*UnmarshalTypeError).Unwrap	e:*json.UnmarshalTypeError:p	error:i
+encoding/json.(*UnsupportedTypeError).Error	e:*json.UnsupportedTypeError:p	string:s
+encoding/json.(*UnsupportedValueError).Error	e:*json.UnsupportedValueError:p	string:s
+encoding/json.CallMethodsWithLegacySemantics	v:bool:b	json.Options:i
+encoding/json.Compact	dst:*bytes.Buffer:p;src:[]byte:l	error:i
+encoding/json.DefaultOptionsV1		json.Options:i
+encoding/json.Delim.String	d:json.Delim:i4	string:s
+encoding/json.FormatByteArrayAsArray	v:bool:b	json.Options:i
+encoding/json.FormatBytesWithLegacySemantics	v:bool:b	json.Options:i
+encoding/json.FormatDurationAsNano	v:bool:b	json.Options:i
+encoding/json.HTMLEscape	dst:*bytes.Buffer:p;src:[]byte:l	
+encoding/json.Indent	dst:*bytes.Buffer:p;src:[]byte:l;prefix:string:s;indent:string:s	error:i
+encoding/json.Marshal	v:any:i	[]byte:l;error:i
+encoding/json.MarshalIndent	v:any:i;prefix:string:s;indent:string:s	[]byte:l;error:i
+encoding/json.MatchCaseSensitiveDelimiter	v:bool:b	json.Options:i
+encoding/json.MergeWithLegacySemantics	v:bool:b	json.Options:i
+encoding/json.NewDecoder	r:io.Reader:i	*json.Decoder:p
+encoding/json.NewEncoder	w:io.Writer:i	*json.Encoder:p
+encoding/json.Number.Float64	n:json.Number:s	float64:f8;error:i
+encoding/json.Number.Int64	n:json.Number:s	int64:i8;error:i
+encoding/json.Number.MarshalJSONTo	n:json.Number:s;enc:*jsontext.Encoder:p	error:i
+encoding/json.Number.String	n:json.Number:s	string:s
+encoding/json.OmitEmptyWithLegacySemantics	v:bool:b	json.Options:i
+encoding/json.ParseBytesWithLooseRFC4648	v:bool:b	json.Options:i
+encoding/json.ParseTimeWithLooseRFC3339	v:bool:b	json.Options:i
+encoding/json.ReportErrorsWithLegacySemantics	v:bool:b	json.Options:i
+encoding/json.StringifyWithLegacySemantics	v:bool:b	json.Options:i
+encoding/json.Unmarshal	data:[]byte:l;v:any:i	error:i
+encoding/json.UnmarshalArrayFromAnyLength	v:bool:b	json.Options:i
+encoding/json.Valid	data:[]byte:l	bool:b
+errors.As	err:error:i;target:any:i	bool:b
+errors.Is	err:error:i;target:error:i	bool:b
+errors.Join	errs:...error:l	error:i
+errors.New	text:string:s	error:i
+errors.Unwrap	err:error:i	error:i
+flag.(*FlagSet).Arg	f:*flag.FlagSet:p;i:int:i8	string:s
+flag.(*FlagSet).Args	f:*flag.FlagSet:p	[]string:l
+flag.(*FlagSet).Bool	f:*flag.FlagSet:p;name:string:s;value:bool:b;usage:string:s	*bool:p
+flag.(*FlagSet).BoolFunc	f:*flag.FlagSet:p;name:string:s;usage:string:s;fn:func(string) error:p	
+flag.(*FlagSet).BoolVar	f:*flag.FlagSet:p;p:*bool:p;name:string:s;value:bool:b;usage:string:s	
+flag.(*FlagSet).Duration	f:*flag.FlagSet:p;name:string:s;value:time.Duration:i8;usage:string:s	*time.Duration:p
+flag.(*FlagSet).DurationVar	f:*flag.FlagSet:p;p:*time.Duration:p;name:string:s;value:time.Duration:i8;usage:string:s	
+flag.(*FlagSet).ErrorHandling	f:*flag.FlagSet:p	flag.ErrorHandling:i8
+flag.(*FlagSet).Float64	f:*flag.FlagSet:p;name:string:s;value:float64:f8;usage:string:s	*float64:p
+flag.(*FlagSet).Float64Var	f:*flag.FlagSet:p;p:*float64:p;name:string:s;value:float64:f8;usage:string:s	
+flag.(*FlagSet).Func	f:*flag.FlagSet:p;name:string:s;usage:string:s;fn:func(string) error:p	
+flag.(*FlagSet).Init	f:*flag.FlagSet:p;name:string:s;errorHandling:flag.ErrorHandling:i8	
+flag.(*FlagSet).Int	f:*flag.FlagSet:p;name:string:s;value:int:i8;usage:string:s	*int:p
+flag.(*FlagSet).Int64	f:*flag.FlagSet:p;name:string:s;value:int64:i8;usage:string:s	*int64:p
+flag.(*FlagSet).Int64Var	f:*flag.FlagSet:p;p:*int64:p;name:string:s;value:int64:i8;usage:string:s	
+flag.(*FlagSet).IntVar	f:*flag.FlagSet:p;p:*int:p;name:string:s;value:int:i8;usage:string:s	
+flag.(*FlagSet).Lookup	f:*flag.FlagSet:p;name:string:s	*flag.Flag:p
+flag.(*FlagSet).NArg	f:*flag.FlagSet:p	int:i8
+flag.(*FlagSet).NFlag	f:*flag.FlagSet:p	int:i8
+flag.(*FlagSet).Name	f:*flag.FlagSet:p	string:s
+flag.(*FlagSet).Output	f:*flag.FlagSet:p	io.Writer:i
+flag.(*FlagSet).Parse	f:*flag.FlagSet:p;arguments:[]string:l	error:i
+flag.(*FlagSet).Parsed	f:*flag.FlagSet:p	bool:b
+flag.(*FlagSet).PrintDefaults	f:*flag.FlagSet:p	
+flag.(*FlagSet).Set	f:*flag.FlagSet:p;name:string:s;value:string:s	error:i
+flag.(*FlagSet).SetOutput	f:*flag.FlagSet:p;output:io.Writer:i	
+flag.(*FlagSet).String	f:*flag.FlagSet:p;name:string:s;value:string:s;usage:string:s	*string:p
+flag.(*FlagSet).StringVar	f:*flag.FlagSet:p;p:*string:p;name:string:s;value:string:s;usage:string:s	
+flag.(*FlagSet).TextVar	f:*flag.FlagSet:p;p:encoding.TextUnmarshaler:i;name:string:s;value:encoding.TextMarshaler:i;usage:string:s	
+flag.(*FlagSet).Uint	f:*flag.FlagSet:p;name:string:s;value:uint:u8;usage:string:s	*uint:p
+flag.(*FlagSet).Uint64	f:*flag.FlagSet:p;name:string:s;value:uint64:u8;usage:string:s	*uint64:p
+flag.(*FlagSet).Uint64Var	f:*flag.FlagSet:p;p:*uint64:p;name:string:s;value:uint64:u8;usage:string:s	
+flag.(*FlagSet).UintVar	f:*flag.FlagSet:p;p:*uint:p;name:string:s;value:uint:u8;usage:string:s	
+flag.(*FlagSet).Var	f:*flag.FlagSet:p;value:flag.Value:i;name:string:s;usage:string:s	
+flag.(*FlagSet).Visit	f:*flag.FlagSet:p;fn:func(*flag.Flag):p	
+flag.(*FlagSet).VisitAll	f:*flag.FlagSet:p;fn:func(*flag.Flag):p	
+flag.Arg	i:int:i8	string:s
+flag.Args		[]string:l
+flag.Bool	name:string:s;value:bool:b;usage:string:s	*bool:p
+flag.BoolFunc	name:string:s;usage:string:s;fn:func(string) error:p	
+flag.BoolVar	p:*bool:p;name:string:s;value:bool:b;usage:string:s	
+flag.Duration	name:string:s;value:time.Duration:i8;usage:string:s	*time.Duration:p
+flag.DurationVar	p:*time.Duration:p;name:string:s;value:time.Duration:i8;usage:string:s	
+flag.Float64	name:string:s;value:float64:f8;usage:string:s	*float64:p
+flag.Float64Var	p:*float64:p;name:string:s;value:float64:f8;usage:string:s	
+flag.Func	name:string:s;usage:string:s;fn:func(string) error:p	
+flag.Int	name:string:s;value:int:i8;usage:string:s	*int:p
+flag.Int64	name:string:s;value:int64:i8;usage:string:s	*int64:p
+flag.Int64Var	p:*int64:p;name:string:s;value:int64:i8;usage:string:s	
+flag.IntVar	p:*int:p;name:string:s;value:int:i8;usage:string:s	
+flag.Lookup	name:string:s	*flag.Flag:p
+flag.NArg		int:i8
+flag.NFlag		int:i8
+flag.NewFlagSet	name:string:s;errorHandling:flag.ErrorHandling:i8	*flag.FlagSet:p
+flag.Parse		
+flag.Parsed		bool:b
+flag.PrintDefaults		
+flag.Set	name:string:s;value:string:s	error:i
+flag.String	name:string:s;value:string:s;usage:string:s	*string:p
+flag.StringVar	p:*string:p;name:string:s;value:string:s;usage:string:s	
+flag.TextVar	p:encoding.TextUnmarshaler:i;name:string:s;value:encoding.TextMarshaler:i;usage:string:s	
+flag.Uint	name:string:s;value:uint:u8;usage:string:s	*uint:p
+flag.Uint64	name:string:s;value:uint64:u8;usage:string:s	*uint64:p
+flag.Uint64Var	p:*uint64:p;name:string:s;value:uint64:u8;usage:string:s	
+flag.UintVar	p:*uint:p;name:string:s;value:uint:u8;usage:string:s	
+flag.UnquoteUsage	flag:*flag.Flag:p	string:s;string:s
+flag.Var	value:flag.Value:i;name:string:s;usage:string:s	
+flag.Visit	fn:func(*flag.Flag):p	
+flag.VisitAll	fn:func(*flag.Flag):p	
+fmt.Append	b:[]byte:l;a:...any:l	[]byte:l
+fmt.Appendf	b:[]byte:l;format:string:s;a:...any:l	[]byte:l
+fmt.Appendln	b:[]byte:l;a:...any:l	[]byte:l
+fmt.Errorf	format:string:s;a:...any:l	error:i
+fmt.FormatString	state:fmt.State:i;verb:rune:i4	string:s
+fmt.Fprint	w:io.Writer:i;a:...any:l	int:i8;error:i
+fmt.Fprintf	w:io.Writer:i;format:string:s;a:...any:l	int:i8;error:i
+fmt.Fprintln	w:io.Writer:i;a:...any:l	int:i8;error:i
+fmt.Fscan	r:io.Reader:i;a:...any:l	int:i8;error:i
+fmt.Fscanf	r:io.Reader:i;format:string:s;a:...any:l	int:i8;error:i
+fmt.Fscanln	r:io.Reader:i;a:...any:l	int:i8;error:i
+fmt.Print	a:...any:l	int:i8;error:i
+fmt.Printf	format:string:s;a:...any:l	int:i8;error:i
+fmt.Println	a:...any:l	int:i8;error:i
+fmt.Scan	a:...any:l	int:i8;error:i
+fmt.Scanf	format:string:s;a:...any:l	int:i8;error:i
+fmt.Scanln	a:...any:l	int:i8;error:i
+fmt.Sprint	a:...any:l	string:s
+fmt.Sprintf	format:string:s;a:...any:l	string:s
+fmt.Sprintln	a:...any:l	string:s
+fmt.Sscan	str:string:s;a:...any:l	int:i8;error:i
+fmt.Sscanf	str:string:s;format:string:s;a:...any:l	int:i8;error:i
+fmt.Sscanln	str:string:s;a:...any:l	int:i8;error:i
+hash/crc32.Checksum	data:[]byte:l;tab:*crc32.Table:p	uint32:u4
+hash/crc32.ChecksumIEEE	data:[]byte:l	uint32:u4
+hash/crc32.MakeTable	poly:uint32:u4	*crc32.Table:p
+hash/crc32.New	tab:*crc32.Table:p	hash.Hash32:i
+hash/crc32.NewIEEE		hash.Hash32:i
+hash/crc32.Update	crc:uint32:u4;tab:*crc32.Table:p;p:[]byte:l	uint32:u4
+io.(*LimitedReader).Read	l:*io.LimitedReader:p;p:[]byte:l	int:i8;error:i
+io.(*OffsetWriter).Seek	o:*io.OffsetWriter:p;offset:int64:i8;whence:int:i8	int64:i8;error:i
+io.(*OffsetWriter).Write	o:*io.OffsetWriter:p;p:[]byte:l	int:i8;error:i
+io.(*OffsetWriter).WriteAt	o:*io.OffsetWriter:p;p:[]byte:l;off:int64:i8	int:i8;error:i
+io.(*PipeReader).Close	r:*io.PipeReader:p	error:i
+io.(*PipeReader).CloseWithError	r:*io.PipeReader:p;err:error:i	error:i
+io.(*PipeReader).Read	r:*io.PipeReader:p;data:[]byte:l	int:i8;error:i
+io.(*PipeWriter).Close	w:*io.PipeWriter:p	error:i
+io.(*PipeWriter).CloseWithError	w:*io.PipeWriter:p;err:error:i	error:i
+io.(*PipeWriter).Write	w:*io.PipeWriter:p;data:[]byte:l	int:i8;error:i
+io.(*SectionReader).Outer	s:*io.SectionReader:p	io.ReaderAt:i;int64:i8;int64:i8
+io.(*SectionReader).Read	s:*io.SectionReader:p;p:[]byte:l	int:i8;error:i
+io.(*SectionReader).ReadAt	s:*io.SectionReader:p;p:[]byte:l;off:int64:i8	int:i8;error:i
+io.(*SectionReader).Seek	s:*io.SectionReader:p;offset:int64:i8;whence:int:i8	int64:i8;error:i
+io.(*SectionReader).Size	s:*io.SectionReader:p	int64:i8
+io.Copy	dst:io.Writer:i;src:io.Reader:i	int64:i8;error:i
+io.CopyBuffer	dst:io.Writer:i;src:io.Reader:i;buf:[]byte:l	int64:i8;error:i
+io.CopyN	dst:io.Writer:i;src:io.Reader:i;n:int64:i8	int64:i8;error:i
+io.LimitReader	r:io.Reader:i;n:int64:i8	io.Reader:i
+io.MultiReader	readers:...io.Reader:l	io.Reader:i
+io.MultiWriter	writers:...io.Writer:l	io.Writer:i
+io.NewOffsetWriter	w:io.WriterAt:i;off:int64:i8	*io.OffsetWriter:p
+io.NewSectionReader	r:io.ReaderAt:i;off:int64:i8;n:int64:i8	*io.SectionReader:p
+io.NopCloser	r:io.Reader:i	io.ReadCloser:i
+io.Pipe		*io.PipeReader:p;*io.PipeWriter:p
+io.ReadAll	r:io.Reader:i	[]byte:l;error:i
+io.ReadAtLeast	r:io.Reader:i;buf:[]byte:l;min:int:i8	int:i8;error:i
+io.ReadFull	r:io.Reader:i;buf:[]byte:l	int:i8;error:i
+io.TeeReader	r:io.Reader:i;w:io.Writer:i	io.Reader:i
+io.WriteString	w:io.Writer:i;s:string:s	int:i8;error:i
+io/fs.(*PathError).Error	e:*fs.PathError:p	string:s
+io/fs.(*PathError).Timeout	e:*fs.PathError:p	bool:b
+io/fs.(*PathError).Unwrap	e:*fs.PathError:p	error:i
+io/fs.FileInfoToDirEntry	info:fs.FileInfo:i	fs.DirEntry:i
+io/fs.FileMode.IsDir	m:fs.FileMode:u4	bool:b
+io/fs.FileMode.IsRegular	m:fs.FileMode:u4	bool:b
+io/fs.FileMode.Perm	m:fs.FileMode:u4	fs.FileMode:u4
+io/fs.FileMode.String	m:fs.FileMode:u4	string:s
+io/fs.FileMode.Type	m:fs.FileMode:u4	fs.FileMode:u4
+io/fs.FormatDirEntry	dir:fs.DirEntry:i	string:s
+io/fs.FormatFileInfo	info:fs.FileInfo:i	string:s
+io/fs.Glob	fsys:fs.FS:i;pattern:string:s	[]string:l;error:i
+io/fs.Lstat	fsys:fs.FS:i;name:string:s	fs.FileInfo:i;error:i
+io/fs.ReadDir	fsys:fs.FS:i;name:string:s	[]fs.DirEntry:l;error:i
+io/fs.ReadFile	fsys:fs.FS:i;name:string:s	[]byte:l;error:i
+io/fs.ReadLink	fsys:fs.FS:i;name:string:s	string:s;error:i
+io/fs.Stat	fsys:fs.FS:i;name:string:s	fs.FileInfo:i;error:i
+io/fs.Sub	fsys:fs.FS:i;dir:string:s	fs.FS:i;error:i
+io/fs.ValidPath	name:string:s	bool:b
+io/fs.WalkDir	fsys:fs.FS:i;root:string:s;fn:fs.WalkDirFunc:p	error:i
+log.(*Logger).Fatal	l:*log.Logger:p;v:...any:l	
+log.(*Logger).Fatalf	l:*log.Logger:p;format:string:s;v:...any:l	
+log.(*Logger).Fatalln	l:*log.Logger:p;v:...any:l	
+log.(*Logger).Flags	l:*log.Logger:p	int:i8
+log.(*Logger).Output	l:*log.Logger:p;calldepth:int:i8;s:string:s	error:i
+log.(*Logger).Panic	l:*log.Logger:p;v:...any:l	
+log.(*Logger).Panicf	l:*log.Logger:p;format:string:s;v:...any:l	
+log.(*Logger).Panicln	l:*log.Logger:p;v:...any:l	
+log.(*Logger).Prefix	l:*log.Logger:p	string:s
+log.(*Logger).Print	l:*log.Logger:p;v:...any:l	
+log.(*Logger).Printf	l:*log.Logger:p;format:string:s;v:...any:l	
+log.(*Logger).Println	l:*log.Logger:p;v:...any:l	
+log.(*Logger).SetFlags	l:*log.Logger:p;flag:int:i8	
+log.(*Logger).SetOutput	l:*log.Logger:p;w:io.Writer:i	
+log.(*Logger).SetPrefix	l:*log.Logger:p;prefix:string:s	
+log.(*Logger).Writer	l:*log.Logger:p	io.Writer:i
+log.Default		*log.Logger:p
+log.Fatal	v:...any:l	
+log.Fatalf	format:string:s;v:...any:l	
+log.Fatalln	v:...any:l	
+log.Flags		int:i8
+log.New	out:io.Writer:i;prefix:string:s;flag:int:i8	*log.Logger:p
+log.Output	calldepth:int:i8;s:string:s	error:i
+log.Panic	v:...any:l	
+log.Panicf	format:string:s;v:...any:l	
+log.Panicln	v:...any:l	
+log.Prefix		string:s
+log.Print	v:...any:l	
+log.Printf	format:string:s;v:...any:l	
+log.Println	v:...any:l	
+log.SetFlags	flag:int:i8	
+log.SetOutput	w:io.Writer:i	
+log.SetPrefix	prefix:string:s	
+log.Writer		io.Writer:i
+math.Abs	x:float64:f8	float64:f8
+math.Acos	x:float64:f8	float64:f8
+math.Acosh	x:float64:f8	float64:f8
+math.Asin	x:float64:f8	float64:f8
+math.Asinh	x:float64:f8	float64:f8
+math.Atan	x:float64:f8	float64:f8
+math.Atan2	y:float64:f8;x:float64:f8	float64:f8
+math.Atanh	x:float64:f8	float64:f8
+math.Cbrt	x:float64:f8	float64:f8
+math.Ceil	x:float64:f8	float64:f8
+math.Copysign	f:float64:f8;sign:float64:f8	float64:f8
+math.Cos	x:float64:f8	float64:f8
+math.Cosh	x:float64:f8	float64:f8
+math.Dim	x:float64:f8;y:float64:f8	float64:f8
+math.Erf	x:float64:f8	float64:f8
+math.Erfc	x:float64:f8	float64:f8
+math.Erfcinv	x:float64:f8	float64:f8
+math.Erfinv	x:float64:f8	float64:f8
+math.Exp	x:float64:f8	float64:f8
+math.Exp2	x:float64:f8	float64:f8
+math.Expm1	x:float64:f8	float64:f8
+math.FMA	x:float64:f8;y:float64:f8;z:float64:f8	float64:f8
+math.Float32bits	f:float32:f4	uint32:u4
+math.Float32frombits	b:uint32:u4	float32:f4
+math.Float64bits	f:float64:f8	uint64:u8
+math.Float64frombits	b:uint64:u8	float64:f8
+math.Floor	x:float64:f8	float64:f8
+math.Frexp	f:float64:f8	float64:f8;int:i8
+math.Gamma	x:float64:f8	float64:f8
+math.Hypot	p:float64:f8;q:float64:f8	float64:f8
+math.Ilogb	x:float64:f8	int:i8
+math.Inf	sign:int:i8	float64:f8
+math.IsInf	f:float64:f8;sign:int:i8	bool:b
+math.IsNaN	f:float64:f8	bool:b
+math.J0	x:float64:f8	float64:f8
+math.J1	x:float64:f8	float64:f8
+math.Jn	n:int:i8;x:float64:f8	float64:f8
+math.Ldexp	frac:float64:f8;exp:int:i8	float64:f8
+math.Lgamma	x:float64:f8	float64:f8;int:i8
+math.Log	x:float64:f8	float64:f8
+math.Log10	x:float64:f8	float64:f8
+math.Log1p	x:float64:f8	float64:f8
+math.Log2	x:float64:f8	float64:f8
+math.Logb	x:float64:f8	float64:f8
+math.Max	x:float64:f8;y:float64:f8	float64:f8
+math.Min	x:float64:f8;y:float64:f8	float64:f8
+math.Mod	x:float64:f8;y:float64:f8	float64:f8
+math.Modf	f:float64:f8	float64:f8;float64:f8
+math.NaN		float64:f8
+math.Nextafter	x:float64:f8;y:float64:f8	float64:f8
+math.Nextafter32	x:float32:f4;y:float32:f4	float32:f4
+math.Pow	x:float64:f8;y:float64:f8	float64:f8
+math.Pow10	n:int:i8	float64:f8
+math.Remainder	x:float64:f8;y:float64:f8	float64:f8
+math.Round	x:float64:f8	float64:f8
+math.RoundToEven	x:float64:f8	float64:f8
+math.Signbit	x:float64:f8	bool:b
+math.Sin	x:float64:f8	float64:f8
+math.Sincos	x:float64:f8	float64:f8;float64:f8
+math.Sinh	x:float64:f8	float64:f8
+math.Sqrt	x:float64:f8	float64:f8
+math.Tan	x:float64:f8	float64:f8
+math.Tanh	x:float64:f8	float64:f8
+math.Trunc	x:float64:f8	float64:f8
+math.Y0	x:float64:f8	float64:f8
+math.Y1	x:float64:f8	float64:f8
+math.Yn	n:int:i8;x:float64:f8	float64:f8
+math/bits.Add	x:uint:u8;y:uint:u8;carry:uint:u8	uint:u8;uint:u8
+math/bits.Add32	x:uint32:u4;y:uint32:u4;carry:uint32:u4	uint32:u4;uint32:u4
+math/bits.Add64	x:uint64:u8;y:uint64:u8;carry:uint64:u8	uint64:u8;uint64:u8
+math/bits.Div	hi:uint:u8;lo:uint:u8;y:uint:u8	uint:u8;uint:u8
+math/bits.Div32	hi:uint32:u4;lo:uint32:u4;y:uint32:u4	uint32:u4;uint32:u4
+math/bits.Div64	hi:uint64:u8;lo:uint64:u8;y:uint64:u8	uint64:u8;uint64:u8
+math/bits.LeadingZeros	x:uint:u8	int:i8
+math/bits.LeadingZeros16	x:uint16:u2	int:i8
+math/bits.LeadingZeros32	x:uint32:u4	int:i8
+math/bits.LeadingZeros64	x:uint64:u8	int:i8
+math/bits.LeadingZeros8	x:uint8:u1	int:i8
+math/bits.Len	x:uint:u8	int:i8
+math/bits.Len16	x:uint16:u2	int:i8
+math/bits.Len32	x:uint32:u4	int:i8
+math/bits.Len64	x:uint64:u8	int:i8
+math/bits.Len8	x:uint8:u1	int:i8
+math/bits.Mul	x:uint:u8;y:uint:u8	uint:u8;uint:u8
+math/bits.Mul32	x:uint32:u4;y:uint32:u4	uint32:u4;uint32:u4
+math/bits.Mul64	x:uint64:u8;y:uint64:u8	uint64:u8;uint64:u8
+math/bits.OnesCount	x:uint:u8	int:i8
+math/bits.OnesCount16	x:uint16:u2	int:i8
+math/bits.OnesCount32	x:uint32:u4	int:i8
+math/bits.OnesCount64	x:uint64:u8	int:i8
+math/bits.OnesCount8	x:uint8:u1	int:i8
+math/bits.Rem	hi:uint:u8;lo:uint:u8;y:uint:u8	uint:u8
+math/bits.Rem32	hi:uint32:u4;lo:uint32:u4;y:uint32:u4	uint32:u4
+math/bits.Rem64	hi:uint64:u8;lo:uint64:u8;y:uint64:u8	uint64:u8
+math/bits.Reverse	x:uint:u8	uint:u8
+math/bits.Reverse16	x:uint16:u2	uint16:u2
+math/bits.Reverse32	x:uint32:u4	uint32:u4
+math/bits.Reverse64	x:uint64:u8	uint64:u8
+math/bits.Reverse8	x:uint8:u1	uint8:u1
+math/bits.ReverseBytes	x:uint:u8	uint:u8
+math/bits.ReverseBytes16	x:uint16:u2	uint16:u2
+math/bits.ReverseBytes32	x:uint32:u4	uint32:u4
+math/bits.ReverseBytes64	x:uint64:u8	uint64:u8
+math/bits.RotateLeft	x:uint:u8;k:int:i8	uint:u8
+math/bits.RotateLeft16	x:uint16:u2;k:int:i8	uint16:u2
+math/bits.RotateLeft32	x:uint32:u4;k:int:i8	uint32:u4
+math/bits.RotateLeft64	x:uint64:u8;k:int:i8	uint64:u8
+math/bits.RotateLeft8	x:uint8:u1;k:int:i8	uint8:u1
+math/bits.Sub	x:uint:u8;y:uint:u8;borrow:uint:u8	uint:u8;uint:u8
+math/bits.Sub32	x:uint32:u4;y:uint32:u4;borrow:uint32:u4	uint32:u4;uint32:u4
+math/bits.Sub64	x:uint64:u8;y:uint64:u8;borrow:uint64:u8	uint64:u8;uint64:u8
+math/bits.TrailingZeros	x:uint:u8	int:i8
+math/bits.TrailingZeros16	x:uint16:u2	int:i8
+math/bits.TrailingZeros32	x:uint32:u4	int:i8
+math/bits.TrailingZeros64	x:uint64:u8	int:i8
+math/bits.TrailingZeros8	x:uint8:u1	int:i8
+math/rand.(*Rand).ExpFloat64	r:*rand.Rand:p	float64:f8
+math/rand.(*Rand).Float32	r:*rand.Rand:p	float32:f4
+math/rand.(*Rand).Float64	r:*rand.Rand:p	float64:f8
+math/rand.(*Rand).Int	r:*rand.Rand:p	int:i8
+math/rand.(*Rand).Int31	r:*rand.Rand:p	int32:i4
+math/rand.(*Rand).Int31n	r:*rand.Rand:p;n:int32:i4	int32:i4
+math/rand.(*Rand).Int63	r:*rand.Rand:p	int64:i8
+math/rand.(*Rand).Int63n	r:*rand.Rand:p;n:int64:i8	int64:i8
+math/rand.(*Rand).Intn	r:*rand.Rand:p;n:int:i8	int:i8
+math/rand.(*Rand).NormFloat64	r:*rand.Rand:p	float64:f8
+math/rand.(*Rand).Perm	r:*rand.Rand:p;n:int:i8	[]int:l
+math/rand.(*Rand).Read	r:*rand.Rand:p;p:[]byte:l	int:i8;error:i
+math/rand.(*Rand).Seed	r:*rand.Rand:p;seed:int64:i8	
+math/rand.(*Rand).Shuffle	r:*rand.Rand:p;n:int:i8;swap:func(i int, j int):p	
+math/rand.(*Rand).Uint32	r:*rand.Rand:p	uint32:u4
+math/rand.(*Rand).Uint64	r:*rand.Rand:p	uint64:u8
+math/rand.(*Zipf).Uint64	z:*rand.Zipf:p	uint64:u8
+math/rand.ExpFloat64		float64:f8
+math/rand.Float32		float32:f4
+math/rand.Float64		float64:f8
+math/rand.Int		int:i8
+math/rand.Int31		int32:i4
+math/rand.Int31n	n:int32:i4	int32:i4
+math/rand.Int63		int64:i8
+math/rand.Int63n	n:int64:i8	int64:i8
+math/rand.Intn	n:int:i8	int:i8
+math/rand.New	src:rand.Source:i	*rand.Rand:p
+math/rand.NewSource	seed:int64:i8	rand.Source:i
+math/rand.NewZipf	r:*rand.Rand:p;s:float64:f8;v:float64:f8;imax:uint64:u8	*rand.Zipf:p
+math/rand.NormFloat64		float64:f8
+math/rand.Perm	n:int:i8	[]int:l
+math/rand.Read	p:[]byte:l	int:i8;error:i
+math/rand.Seed	seed:int64:i8	
+math/rand.Shuffle	n:int:i8;swap:func(i int, j int):p	
+math/rand.Uint32		uint32:u4
+math/rand.Uint64		uint64:u8
+net.(*AddrError).Error	e:*net.AddrError:p	string:s
+net.(*AddrError).Temporary	e:*net.AddrError:p	bool:b
+net.(*AddrError).Timeout	e:*net.AddrError:p	bool:b
+net.(*Buffers).Read	v:*net.Buffers:p;p:[]byte:l	int:i8;error:i
+net.(*Buffers).WriteTo	v:*net.Buffers:p;w:io.Writer:i	int64:i8;error:i
+net.(*DNSConfigError).Error	e:*net.DNSConfigError:p	string:s
+net.(*DNSConfigError).Temporary	e:*net.DNSConfigError:p	bool:b
+net.(*DNSConfigError).Timeout	e:*net.DNSConfigError:p	bool:b
+net.(*DNSConfigError).Unwrap	e:*net.DNSConfigError:p	error:i
+net.(*DNSError).Error	e:*net.DNSError:p	string:s
+net.(*DNSError).Temporary	e:*net.DNSError:p	bool:b
+net.(*DNSError).Timeout	e:*net.DNSError:p	bool:b
+net.(*DNSError).Unwrap	e:*net.DNSError:p	error:i
+net.(*Dialer).Dial	d:*net.Dialer:p;network:string:s;address:string:s	net.Conn:i;error:i
+net.(*Dialer).DialContext	d:*net.Dialer:p;ctx:context.Context:i;network:string:s;address:string:s	net.Conn:i;error:i
+net.(*Dialer).DialIP	d:*net.Dialer:p;ctx:context.Context:i;network:string:s;laddr:netip.Addr:{{u8,u8},{p}};raddr:netip.Addr:{{u8,u8},{p}}	*net.IPConn:p;error:i
+net.(*Dialer).DialUnix	d:*net.Dialer:p;ctx:context.Context:i;network:string:s;laddr:*net.UnixAddr:p;raddr:*net.UnixAddr:p	*net.UnixConn:p;error:i
+net.(*Dialer).MultipathTCP	d:*net.Dialer:p	bool:b
+net.(*Dialer).SetMultipathTCP	d:*net.Dialer:p;use:bool:b	
+net.(*IP).UnmarshalText	ip:*net.IP:p;text:[]byte:l	error:i
+net.(*IPAddr).Network	a:*net.IPAddr:p	string:s
+net.(*IPAddr).String	a:*net.IPAddr:p	string:s
+net.(*IPConn).ReadFrom	c:*net.IPConn:p;b:[]byte:l	int:i8;net.Addr:i;error:i
+net.(*IPConn).ReadFromIP	c:*net.IPConn:p;b:[]byte:l	int:i8;*net.IPAddr:p;error:i
+net.(*IPConn).ReadMsgIP	c:*net.IPConn:p;b:[]byte:l;oob:[]byte:l	int:i8;int:i8;int:i8;*net.IPAddr:p;error:i
+net.(*IPConn).SyscallConn	c:*net.IPConn:p	syscall.RawConn:i;error:i
+net.(*IPConn).WriteMsgIP	c:*net.IPConn:p;b:[]byte:l;oob:[]byte:l;addr:*net.IPAddr:p	int:i8;int:i8;error:i
+net.(*IPConn).WriteTo	c:*net.IPConn:p;b:[]byte:l;addr:net.Addr:i	int:i8;error:i
+net.(*IPConn).WriteToIP	c:*net.IPConn:p;b:[]byte:l;addr:*net.IPAddr:p	int:i8;error:i
+net.(*IPNet).Contains	n:*net.IPNet:p;ip:net.IP:l	bool:b
+net.(*IPNet).Network	n:*net.IPNet:p	string:s
+net.(*IPNet).String	n:*net.IPNet:p	string:s
+net.(*Interface).Addrs	ifi:*net.Interface:p	[]net.Addr:l;error:i
+net.(*Interface).MulticastAddrs	ifi:*net.Interface:p	[]net.Addr:l;error:i
+net.(*ListenConfig).Listen	lc:*net.ListenConfig:p;ctx:context.Context:i;network:string:s;address:string:s	net.Listener:i;error:i
+net.(*ListenConfig).ListenPacket	lc:*net.ListenConfig:p;ctx:context.Context:i;network:string:s;address:string:s	net.PacketConn:i;error:i
+net.(*ListenConfig).MultipathTCP	lc:*net.ListenConfig:p	bool:b
+net.(*ListenConfig).SetMultipathTCP	lc:*net.ListenConfig:p;use:bool:b	
+net.(*OpError).Error	e:*net.OpError:p	string:s
+net.(*OpError).Temporary	e:*net.OpError:p	bool:b
+net.(*OpError).Timeout	e:*net.OpError:p	bool:b
+net.(*OpError).Unwrap	e:*net.OpError:p	error:i
+net.(*ParseError).Error	e:*net.ParseError:p	string:s
+net.(*ParseError).Temporary	e:*net.ParseError:p	bool:b
+net.(*ParseError).Timeout	e:*net.ParseError:p	bool:b
+net.(*Resolver).LookupAddr	r:*net.Resolver:p;ctx:context.Context:i;addr:string:s	[]string:l;error:i
+net.(*Resolver).LookupCNAME	r:*net.Resolver:p;ctx:context.Context:i;host:string:s	string:s;error:i
+net.(*Resolver).LookupHost	r:*net.Resolver:p;ctx:context.Context:i;host:string:s	[]string:l;error:i
+net.(*Resolver).LookupIP	r:*net.Resolver:p;ctx:context.Context:i;network:string:s;host:string:s	[]net.IP:l;error:i
+net.(*Resolver).LookupIPAddr	r:*net.Resolver:p;ctx:context.Context:i;host:string:s	[]net.IPAddr:l;error:i
+net.(*Resolver).LookupMX	r:*net.Resolver:p;ctx:context.Context:i;name:string:s	[]*net.MX:l;error:i
+net.(*Resolver).LookupNS	r:*net.Resolver:p;ctx:context.Context:i;name:string:s	[]*net.NS:l;error:i
+net.(*Resolver).LookupNetIP	r:*net.Resolver:p;ctx:context.Context:i;network:string:s;host:string:s	[]netip.Addr:l;error:i
+net.(*Resolver).LookupPort	r:*net.Resolver:p;ctx:context.Context:i;network:string:s;service:string:s	int:i8;error:i
+net.(*Resolver).LookupSRV	r:*net.Resolver:p;ctx:context.Context:i;service:string:s;proto:string:s;name:string:s	string:s;[]*net.SRV:l;error:i
+net.(*Resolver).LookupTXT	r:*net.Resolver:p;ctx:context.Context:i;name:string:s	[]string:l;error:i
+net.(*TCPAddr).Network	a:*net.TCPAddr:p	string:s
+net.(*TCPAddr).String	a:*net.TCPAddr:p	string:s
+net.(*TCPConn).CloseRead	c:*net.TCPConn:p	error:i
+net.(*TCPConn).CloseWrite	c:*net.TCPConn:p	error:i
+net.(*TCPConn).MultipathTCP	c:*net.TCPConn:p	bool:b;error:i
+net.(*TCPConn).ReadFrom	c:*net.TCPConn:p;r:io.Reader:i	int64:i8;error:i
+net.(*TCPConn).SetKeepAlive	c:*net.TCPConn:p;keepalive:bool:b	error:i
+net.(*TCPConn).SetKeepAlivePeriod	c:*net.TCPConn:p;d:time.Duration:i8	error:i
+net.(*TCPConn).SetLinger	c:*net.TCPConn:p;sec:int:i8	error:i
+net.(*TCPConn).SetNoDelay	c:*net.TCPConn:p;noDelay:bool:b	error:i
+net.(*TCPConn).SyscallConn	c:*net.TCPConn:p	syscall.RawConn:i;error:i
+net.(*TCPConn).WriteTo	c:*net.TCPConn:p;w:io.Writer:i	int64:i8;error:i
+net.(*TCPListener).Accept	l:*net.TCPListener:p	net.Conn:i;error:i
+net.(*TCPListener).AcceptTCP	l:*net.TCPListener:p	*net.TCPConn:p;error:i
+net.(*TCPListener).Addr	l:*net.TCPListener:p	net.Addr:i
+net.(*TCPListener).Close	l:*net.TCPListener:p	error:i
+net.(*TCPListener).File	l:*net.TCPListener:p	*os.File:p;error:i
+net.(*TCPListener).SetDeadline	l:*net.TCPListener:p;t:time.Time:{u8,i8,p}	error:i
+net.(*TCPListener).SyscallConn	l:*net.TCPListener:p	syscall.RawConn:i;error:i
+net.(*UDPAddr).Network	a:*net.UDPAddr:p	string:s
+net.(*UDPAddr).String	a:*net.UDPAddr:p	string:s
+net.(*UDPConn).ReadFrom	c:*net.UDPConn:p;b:[]byte:l	int:i8;net.Addr:i;error:i
+net.(*UDPConn).ReadFromUDP	c:*net.UDPConn:p;b:[]byte:l	int:i8;*net.UDPAddr:p;error:i
+net.(*UDPConn).ReadMsgUDP	c:*net.UDPConn:p;b:[]byte:l;oob:[]byte:l	int:i8;int:i8;int:i8;*net.UDPAddr:p;error:i
+net.(*UDPConn).SyscallConn	c:*net.UDPConn:p	syscall.RawConn:i;error:i
+net.(*UDPConn).WriteMsgUDP	c:*net.UDPConn:p;b:[]byte:l;oob:[]byte:l;addr:*net.UDPAddr:p	int:i8;int:i8;error:i
+net.(*UDPConn).WriteTo	c:*net.UDPConn:p;b:[]byte:l;addr:net.Addr:i	int:i8;error:i
+net.(*UDPConn).WriteToUDP	c:*net.UDPConn:p;b:[]byte:l;addr:*net.UDPAddr:p	int:i8;error:i
+net.(*UnixAddr).Network	a:*net.UnixAddr:p	string:s
+net.(*UnixAddr).String	a:*net.UnixAddr:p	string:s
+net.(*UnixConn).CloseRead	c:*net.UnixConn:p	error:i
+net.(*UnixConn).CloseWrite	c:*net.UnixConn:p	error:i
+net.(*UnixConn).ReadFrom	c:*net.UnixConn:p;b:[]byte:l	int:i8;net.Addr:i;error:i
+net.(*UnixConn).ReadFromUnix	c:*net.UnixConn:p;b:[]byte:l	int:i8;*net.UnixAddr:p;error:i
+net.(*UnixConn).ReadMsgUnix	c:*net.UnixConn:p;b:[]byte:l;oob:[]byte:l	int:i8;int:i8;int:i8;*net.UnixAddr:p;error:i
+net.(*UnixConn).SyscallConn	c:*net.UnixConn:p	syscall.RawConn:i;error:i
+net.(*UnixConn).WriteMsgUnix	c:*net.UnixConn:p;b:[]byte:l;oob:[]byte:l;addr:*net.UnixAddr:p	int:i8;int:i8;error:i
+net.(*UnixConn).WriteTo	c:*net.UnixConn:p;b:[]byte:l;addr:net.Addr:i	int:i8;error:i
+net.(*UnixConn).WriteToUnix	c:*net.UnixConn:p;b:[]byte:l;addr:*net.UnixAddr:p	int:i8;error:i
+net.(*UnixListener).Accept	l:*net.UnixListener:p	net.Conn:i;error:i
+net.(*UnixListener).AcceptUnix	l:*net.UnixListener:p	*net.UnixConn:p;error:i
+net.(*UnixListener).Addr	l:*net.UnixListener:p	net.Addr:i
+net.(*UnixListener).Close	l:*net.UnixListener:p	error:i
+net.(*UnixListener).File	l:*net.UnixListener:p	*os.File:p;error:i
+net.(*UnixListener).SetDeadline	l:*net.UnixListener:p;t:time.Time:{u8,i8,p}	error:i
+net.(*UnixListener).SetUnlinkOnClose	l:*net.UnixListener:p;unlink:bool:b	
+net.(*UnixListener).SyscallConn	l:*net.UnixListener:p	syscall.RawConn:i;error:i
+net.CIDRMask	ones:int:i8;bits:int:i8	net.IPMask:l
+net.Dial	network:string:s;address:string:s	net.Conn:i;error:i
+net.DialIP	network:string:s;laddr:*net.IPAddr:p;raddr:*net.IPAddr:p	*net.IPConn:p;error:i
+net.DialTCP	network:string:s;laddr:*net.TCPAddr:p;raddr:*net.TCPAddr:p	*net.TCPConn:p;error:i
+net.DialTimeout	network:string:s;address:string:s;timeout:time.Duration:i8	net.Conn:i;error:i
+net.DialUDP	network:string:s;laddr:*net.UDPAddr:p;raddr:*net.UDPAddr:p	*net.UDPConn:p;error:i
+net.DialUnix	network:string:s;laddr:*net.UnixAddr:p;raddr:*net.UnixAddr:p	*net.UnixConn:p;error:i
+net.FileConn	f:*os.File:p	net.Conn:i;error:i
+net.FileListener	f:*os.File:p	net.Listener:i;error:i
+net.FilePacketConn	f:*os.File:p	net.PacketConn:i;error:i
+net.Flags.String	f:net.Flags:u8	string:s
+net.HardwareAddr.String	a:net.HardwareAddr:l	string:s
+net.IP.AppendText	ip:net.IP:l;b:[]byte:l	[]byte:l;error:i
+net.IP.DefaultMask	ip:net.IP:l	net.IPMask:l
+net.IP.Equal	ip:net.IP:l;x:net.IP:l	bool:b
+net.IP.IsGlobalUnicast	ip:net.IP:l	bool:b
+net.IP.IsInterfaceLocalMulticast	ip:net.IP:l	bool:b
+net.IP.IsLinkLocalMulticast	ip:net.IP:l	bool:b
+net.IP.IsLinkLocalUnicast	ip:net.IP:l	bool:b
+net.IP.IsLoopback	ip:net.IP:l	bool:b
+net.IP.IsMulticast	ip:net.IP:l	bool:b
+net.IP.IsPrivate	ip:net.IP:l	bool:b
+net.IP.IsUnspecified	ip:net.IP:l	bool:b
+net.IP.MarshalText	ip:net.IP:l	[]byte:l;error:i
+net.IP.Mask	ip:net.IP:l;mask:net.IPMask:l	net.IP:l
+net.IP.String	ip:net.IP:l	string:s
+net.IP.To16	ip:net.IP:l	net.IP:l
+net.IP.To4	ip:net.IP:l	net.IP:l
+net.IPMask.Size	m:net.IPMask:l	int:i8;int:i8
+net.IPMask.String	m:net.IPMask:l	string:s
+net.IPv4	a:byte:u1;b:byte:u1;c:byte:u1;d:byte:u1	net.IP:l
+net.IPv4Mask	a:byte:u1;b:byte:u1;c:byte:u1;d:byte:u1	net.IPMask:l
+net.InterfaceAddrs		[]net.Addr:l;error:i
+net.InterfaceByIndex	index:int:i8	*net.Interface:p;error:i
+net.InterfaceByName	name:string:s	*net.Interface:p;error:i
+net.Interfaces		[]net.Interface:l;error:i
+net.InvalidAddrError.Error	e:net.InvalidAddrError:s	string:s
+net.InvalidAddrError.Temporary	e:net.InvalidAddrError:s	bool:b
+net.InvalidAddrError.Timeout	e:net.InvalidAddrError:s	bool:b
+net.JoinHostPort	host:string:s;port:string:s	string:s
+net.Listen	network:string:s;address:string:s	net.Listener:i;error:i
+net.ListenIP	network:string:s;laddr:*net.IPAddr:p	*net.IPConn:p;error:i
+net.ListenMulticastUDP	network:string:s;ifi:*net.Interface:p;gaddr:*net.UDPAddr:p	*net.UDPConn:p;error:i
+net.ListenPacket	network:string:s;address:string:s	net.PacketConn:i;error:i
+net.ListenTCP	network:string:s;laddr:*net.TCPAddr:p	*net.TCPListener:p;error:i
+net.ListenUDP	network:string:s;laddr:*net.UDPAddr:p	*net.UDPConn:p;error:i
+net.ListenUnix	network:string:s;laddr:*net.UnixAddr:p	*net.UnixListener:p;error:i
+net.ListenUnixgram	network:string:s;laddr:*net.UnixAddr:p	*net.UnixConn:p;error:i
+net.LookupAddr	addr:string:s	[]string:l;error:i
+net.LookupCNAME	host:string:s	string:s;error:i
+net.LookupHost	host:string:s	[]string:l;error:i
+net.LookupIP	host:string:s	[]net.IP:l;error:i
+net.LookupMX	name:string:s	[]*net.MX:l;error:i
+net.LookupNS	name:string:s	[]*net.NS:l;error:i
+net.LookupPort	network:string:s;service:string:s	int:i8;error:i
+net.LookupSRV	service:string:s;proto:string:s;name:string:s	string:s;[]*net.SRV:l;error:i
+net.LookupTXT	name:string:s	[]string:l;error:i
+net.ParseCIDR	s:string:s	net.IP:l;*net.IPNet:p;error:i
+net.ParseIP	s:string:s	net.IP:l
+net.ParseMAC	s:string:s	net.HardwareAddr:l;error:i
+net.Pipe		net.Conn:i;net.Conn:i
+net.ResolveIPAddr	network:string:s;address:string:s	*net.IPAddr:p;error:i
+net.ResolveTCPAddr	network:string:s;address:string:s	*net.TCPAddr:p;error:i
+net.ResolveUDPAddr	network:string:s;address:string:s	*net.UDPAddr:p;error:i
+net.ResolveUnixAddr	network:string:s;address:string:s	*net.UnixAddr:p;error:i
+net.SplitHostPort	hostport:string:s	string:s;string:s;error:i
+net.UnknownNetworkError.Error	e:net.UnknownNetworkError:s	string:s
+net.UnknownNetworkError.Temporary	e:net.UnknownNetworkError:s	bool:b
+net.UnknownNetworkError.Timeout	e:net.UnknownNetworkError:s	bool:b
+net/http.(*Client).CloseIdleConnections	c:*http.Client:p	
+net/http.(*Client).Do	c:*http.Client:p;req:*http.Request:p	*http.Response:p;error:i
+net/http.(*Client).Get	c:*http.Client:p;url:string:s	*http.Response:p;error:i
+net/http.(*Client).Head	c:*http.Client:p;url:string:s	*http.Response:p;error:i
+net/http.(*Client).Post	c:*http.Client:p;url:string:s;contentType:string:s;body:io.Reader:i	*http.Response:p;error:i
+net/http.(*Client).PostForm	c:*http.Client:p;url:string:s;data:url.Values:p	*http.Response:p;error:i
+net/http.(*ClientConn).Available	cc:*http.ClientConn:p	int:i8
+net/http.(*ClientConn).Close	cc:*http.ClientConn:p	error:i
+net/http.(*ClientConn).Err	cc:*http.ClientConn:p	error:i
+net/http.(*ClientConn).InFlight	cc:*http.ClientConn:p	int:i8
+net/http.(*ClientConn).Release	cc:*http.ClientConn:p	
+net/http.(*ClientConn).Reserve	cc:*http.ClientConn:p	error:i
+net/http.(*ClientConn).RoundTrip	cc:*http.ClientConn:p;req:*http.Request:p	*http.Response:p;error:i
+net/http.(*ClientConn).SetStateHook	cc:*http.ClientConn:p;f:func(*http.ClientConn):p	
+net/http.(*Cookie).String	c:*http.Cookie:p	string:s
+net/http.(*Cookie).Valid	c:*http.Cookie:p	error:i
+net/http.(*CrossOriginProtection).AddInsecureBypassPattern	c:*http.CrossOriginProtection:p;pattern:string:s	
+net/http.(*CrossOriginProtection).AddTrustedOrigin	c:*http.CrossOriginProtection:p;origin:string:s	error:i
+net/http.(*CrossOriginProtection).Check	c:*http.CrossOriginProtection:p;req:*http.Request:p	error:i
+net/http.(*CrossOriginProtection).Handler	c:*http.CrossOriginProtection:p;h:http.Handler:i	http.Handler:i
+net/http.(*CrossOriginProtection).SetDenyHandler	c:*http.CrossOriginProtection:p;h:http.Handler:i	
+net/http.(*MaxBytesError).Error	e:*http.MaxBytesError:p	string:s
+net/http.(*ProtocolError).Error	pe:*http.ProtocolError:p	string:s
+net/http.(*ProtocolError).Is	pe:*http.ProtocolError:p;err:error:i	bool:b
+net/http.(*Protocols).SetHTTP1	p:*http.Protocols:p;ok:bool:b	
+net/http.(*Protocols).SetHTTP2	p:*http.Protocols:p;ok:bool:b	
+net/http.(*Protocols).SetUnencryptedHTTP2	p:*http.Protocols:p;ok:bool:b	
+net/http.(*Request).AddCookie	r:*http.Request:p;c:*http.Cookie:p	
+net/http.(*Request).BasicAuth	r:*http.Request:p	string:s;string:s;bool:b
+net/http.(*Request).Clone	r:*http.Request:p;ctx:context.Context:i	*http.Request:p
+net/http.(*Request).Context	r:*http.Request:p	context.Context:i
+net/http.(*Request).Cookie	r:*http.Request:p;name:string:s	*http.Cookie:p;error:i
+net/http.(*Request).Cookies	r:*http.Request:p	[]*http.Cookie:l
+net/http.(*Request).CookiesNamed	r:*http.Request:p;name:string:s	[]*http.Cookie:l
+net/http.(*Request).FormFile	r:*http.Request:p;key:string:s	multipart.File:i;*multipart.FileHeader:p;error:i
+net/http.(*Request).FormValue	r:*http.Request:p;key:string:s	string:s
+net/http.(*Request).MultipartReader	r:*http.Request:p	*multipart.Reader:p;error:i
+net/http.(*Request).ParseForm	r:*http.Request:p	error:i
+net/http.(*Request).ParseMultipartForm	r:*http.Request:p;maxMemory:int64:i8	error:i
+net/http.(*Request).PathValue	r:*http.Request:p;name:string:s	string:s
+net/http.(*Request).PostFormValue	r:*http.Request:p;key:string:s	string:s
+net/http.(*Request).ProtoAtLeast	r:*http.Request:p;major:int:i8;minor:int:i8	bool:b
+net/http.(*Request).Referer	r:*http.Request:p	string:s
+net/http.(*Request).SetBasicAuth	r:*http.Request:p;username:string:s;password:string:s	
+net/http.(*Request).SetPathValue	r:*http.Request:p;name:string:s;value:string:s	
+net/http.(*Request).UserAgent	r:*http.Request:p	string:s
+net/http.(*Request).WithContext	r:*http.Request:p;ctx:context.Context:i	*http.Request:p
+net/http.(*Request).Write	r:*http.Request:p;w:io.Writer:i	error:i
+net/http.(*Request).WriteProxy	r:*http.Request:p;w:io.Writer:i	error:i
+net/http.(*Response).Cookies	r:*http.Response:p	[]*http.Cookie:l
+net/http.(*Response).Location	r:*http.Response:p	*url.URL:p;error:i
+net/http.(*Response).ProtoAtLeast	r:*http.Response:p;major:int:i8;minor:int:i8	bool:b
+net/http.(*Response).Write	r:*http.Response:p;w:io.Writer:i	error:i
+net/http.(*ResponseController).EnableFullDuplex	c:*http.ResponseController:p	error:i
+net/http.(*ResponseController).Flush	c:*http.ResponseController:p	error:i
+net/http.(*ResponseController).Hijack	c:*http.ResponseController:p	net.Conn:i;*bufio.ReadWriter:p;error:i
+net/http.(*ResponseController).SetReadDeadline	c:*http.ResponseController:p;deadline:time.Time:{u8,i8,p}	error:i
+net/http.(*ResponseController).SetWriteDeadline	c:*http.ResponseController:p;deadline:time.Time:{u8,i8,p}	error:i
+net/http.(*ServeMux).Handle	mux:*http.ServeMux:p;pattern:string:s;handler:http.Handler:i	
+net/http.(*ServeMux).HandleFunc	mux:*http.ServeMux:p;pattern:string:s;handler:func(http.ResponseWriter, *http.Request):p	
+net/http.(*ServeMux).Handler	mux:*http.ServeMux:p;r:*http.Request:p	http.Handler:i;string:s
+net/http.(*ServeMux).ServeHTTP	mux:*http.ServeMux:p;w:http.ResponseWriter:i;r:*http.Request:p	
+net/http.(*Server).Close	s:*http.Server:p	error:i
+net/http.(*Server).ListenAndServe	s:*http.Server:p	error:i
+net/http.(*Server).ListenAndServeTLS	s:*http.Server:p;certFile:string:s;keyFile:string:s	error:i
+net/http.(*Server).RegisterOnShutdown	s:*http.Server:p;f:func():p	
+net/http.(*Server).Serve	s:*http.Server:p;l:net.Listener:i	error:i
+net/http.(*Server).ServeTLS	s:*http.Server:p;l:net.Listener:i;certFile:string:s;keyFile:string:s	error:i
+net/http.(*Server).SetKeepAlivesEnabled	s:*http.Server:p;v:bool:b	
+net/http.(*Server).Shutdown	s:*http.Server:p;ctx:context.Context:i	error:i
+net/http.(*Transport).CancelRequest	t:*http.Transport:p;req:*http.Request:p	
+net/http.(*Transport).Clone	t:*http.Transport:p	*http.Transport:p
+net/http.(*Transport).CloseIdleConnections	t:*http.Transport:p	
+net/http.(*Transport).NewClientConn	t:*http.Transport:p;ctx:context.Context:i;scheme:string:s;address:string:s	*http.ClientConn:p;error:i
+net/http.(*Transport).RegisterProtocol	t:*http.Transport:p;scheme:string:s;rt:http.RoundTripper:i	
+net/http.(*Transport).RoundTrip	t:*http.Transport:p;req:*http.Request:p	*http.Response:p;error:i
+net/http.AllowQuerySemicolons	h:http.Handler:i	http.Handler:i
+net/http.CanonicalHeaderKey	s:string:s	string:s
+net/http.ConnState.String	c:http.ConnState:i8	string:s
+net/http.DetectContentType	data:[]byte:l	string:s
+net/http.Dir.Open	d:http.Dir:s;name:string:s	http.File:i;error:i
+net/http.Error	w:http.ResponseWriter:i;error:string:s;code:int:i8	
+net/http.FS	fsys:fs.FS:i	http.FileSystem:i
+net/http.FileServer	root:http.FileSystem:i	http.Handler:i
+net/http.FileServerFS	root:fs.FS:i	http.Handler:i
+net/http.Get	url:string:s	*http.Response:p;error:i
+net/http.Handle	pattern:string:s;handler:http.Handler:i	
+net/http.HandleFunc	pattern:string:s;handler:func(http.ResponseWriter, *http.Request):p	
+net/http.HandlerFunc.ServeHTTP	f:http.HandlerFunc:p;w:http.ResponseWriter:i;r:*http.Request:p	
+net/http.Head	url:string:s	*http.Response:p;error:i
+net/http.Header.Add	h:http.Header:p;key:string:s;value:string:s	
+net/http.Header.Clone	h:http.Header:p	http.Header:p
+net/http.Header.Del	h:http.Header:p;key:string:s	
+net/http.Header.Get	h:http.Header:p;key:string:s	string:s
+net/http.Header.Set	h:http.Header:p;key:string:s;value:string:s	
+net/http.Header.Values	h:http.Header:p;key:string:s	[]string:l
+net/http.Header.Write	h:http.Header:p;w:io.Writer:i	error:i
+net/http.Header.WriteSubset	h:http.Header:p;w:io.Writer:i;exclude:map[string]bool:p	error:i
+net/http.ListenAndServe	addr:string:s;handler:http.Handler:i	error:i
+net/http.ListenAndServeTLS	addr:string:s;certFile:string:s;keyFile:string:s;handler:http.Handler:i	error:i
+net/http.MaxBytesHandler	h:http.Handler:i;n:int64:i8	http.Handler:i
+net/http.MaxBytesReader	w:http.ResponseWriter:i;r:io.ReadCloser:i;n:int64:i8	io.ReadCloser:i
+net/http.NewCrossOriginProtection		*http.CrossOriginProtection:p
+net/http.NewFileTransport	fs:http.FileSystem:i	http.RoundTripper:i
+net/http.NewFileTransportFS	fsys:fs.FS:i	http.RoundTripper:i
+net/http.NewRequest	method:string:s;url:string:s;body:io.Reader:i	*http.Request:p;error:i
+net/http.NewRequestWithContext	ctx:context.Context:i;method:string:s;url:string:s;body:io.Reader:i	*http.Request:p;error:i
+net/http.NewResponseController	rw:http.ResponseWriter:i	*http.ResponseController:p
+net/http.NewServeMux		*http.ServeMux:p
+net/http.NotFound	w:http.ResponseWriter:i;r:*http.Request:p	
+net/http.NotFoundHandler		http.Handler:i
+net/http.ParseCookie	line:string:s	[]*http.Cookie:l;error:i
+net/http.ParseHTTPVersion	vers:string:s	int:i8;int:i8;bool:b
+net/http.ParseSetCookie	line:string:s	*http.Cookie:p;error:i
+net/http.ParseTime	text:string:s	time.Time:{u8,i8,p};error:i
+net/http.Post	url:string:s;contentType:string:s;body:io.Reader:i	*http.Response:p;error:i
+net/http.PostForm	url:string:s;data:url.Values:p	*http.Response:p;error:i
+net/http.Protocols.HTTP1	p:http.Protocols:{u1}	bool:b
+net/http.Protocols.HTTP2	p:http.Protocols:{u1}	bool:b
+net/http.Protocols.String	p:http.Protocols:{u1}	string:s
+net/http.Protocols.UnencryptedHTTP2	p:http.Protocols:{u1}	bool:b
+net/http.ProxyFromEnvironment	req:*http.Request:p	*url.URL:p;error:i
+net/http.ProxyURL	fixedURL:*url.URL:p	func(*http.Request) (*url.URL, error):p
+net/http.ReadRequest	b:*bufio.Reader:p	*http.Request:p;error:i
+net/http.ReadResponse	r:*bufio.Reader:p;req:*http.Request:p	*http.Response:p;error:i
+net/http.Redirect	w:http.ResponseWriter:i;r:*http.Request:p;url:string:s;code:int:i8	
+net/http.RedirectHandler	url:string:s;code:int:i8	http.Handler:i
+net/http.Serve	l:net.Listener:i;handler:http.Handler:i	error:i
+net/http.ServeContent	w:http.ResponseWriter:i;req:*http.Request:p;name:string:s;modtime:time.Time:{u8,i8,p};content:io.ReadSeeker:i	
+net/http.ServeFile	w:http.ResponseWriter:i;r:*http.Request:p;name:string:s	
+net/http.ServeFileFS	w:http.ResponseWriter:i;r:*http.Request:p;fsys:fs.FS:i;name:string:s	
+net/http.ServeTLS	l:net.Listener:i;handler:http.Handler:i;certFile:string:s;keyFile:string:s	error:i
+net/http.SetCookie	w:http.ResponseWriter:i;cookie:*http.Cookie:p	
+net/http.StatusText	code:int:i8	string:s
+net/http.StripPrefix	prefix:string:s;h:http.Handler:i	http.Handler:i
+net/http.TimeoutHandler	h:http.Handler:i;dt:time.Duration:i8;msg:string:s	http.Handler:i
+net/url.(*Error).Error	e:*url.Error:p	string:s
+net/url.(*Error).Temporary	e:*url.Error:p	bool:b
+net/url.(*Error).Timeout	e:*url.Error:p	bool:b
+net/url.(*Error).Unwrap	e:*url.Error:p	error:i
+net/url.(*URL).AppendBinary	u:*url.URL:p;b:[]byte:l	[]byte:l;error:i
+net/url.(*URL).Clone	u:*url.URL:p	*url.URL:p
+net/url.(*URL).EscapedFragment	u:*url.URL:p	string:s
+net/url.(*URL).EscapedPath	u:*url.URL:p	string:s
+net/url.(*URL).Hostname	u:*url.URL:p	string:s
+net/url.(*URL).IsAbs	u:*url.URL:p	bool:b
+net/url.(*URL).JoinPath	u:*url.URL:p;elem:...string:l	*url.URL:p
+net/url.(*URL).MarshalBinary	u:*url.URL:p	[]byte:l;error:i
+net/url.(*URL).Parse	u:*url.URL:p;ref:string:s	*url.URL:p;error:i
+net/url.(*URL).Port	u:*url.URL:p	string:s
+net/url.(*URL).Query	u:*url.URL:p	url.Values:p
+net/url.(*URL).Redacted	u:*url.URL:p	string:s
+net/url.(*URL).RequestURI	u:*url.URL:p	string:s
+net/url.(*URL).ResolveReference	u:*url.URL:p;ref:*url.URL:p	*url.URL:p
+net/url.(*URL).String	u:*url.URL:p	string:s
+net/url.(*URL).UnmarshalBinary	u:*url.URL:p;text:[]byte:l	error:i
+net/url.(*Userinfo).Password	u:*url.Userinfo:p	string:s;bool:b
+net/url.(*Userinfo).String	u:*url.Userinfo:p	string:s
+net/url.(*Userinfo).Username	u:*url.Userinfo:p	string:s
+net/url.EscapeError.Error	e:url.EscapeError:s	string:s
+net/url.InvalidHostError.Error	e:url.InvalidHostError:s	string:s
+net/url.JoinPath	base:string:s;elem:...string:l	string:s;error:i
+net/url.Parse	rawURL:string:s	*url.URL:p;error:i
+net/url.ParseQuery	query:string:s	url.Values:p;error:i
+net/url.ParseRequestURI	rawURL:string:s	*url.URL:p;error:i
+net/url.PathEscape	s:string:s	string:s
+net/url.PathUnescape	s:string:s	string:s;error:i
+net/url.QueryEscape	s:string:s	string:s
+net/url.QueryUnescape	s:string:s	string:s;error:i
+net/url.User	username:string:s	*url.Userinfo:p
+net/url.UserPassword	username:string:s;password:string:s	*url.Userinfo:p
+net/url.Values.Add	v:url.Values:p;key:string:s;value:string:s	
+net/url.Values.Clone	vs:url.Values:p	url.Values:p
+net/url.Values.Del	v:url.Values:p;key:string:s	
+net/url.Values.Encode	v:url.Values:p	string:s
+net/url.Values.Get	v:url.Values:p;key:string:s	string:s
+net/url.Values.Has	v:url.Values:p;key:string:s	bool:b
+net/url.Values.Set	v:url.Values:p;key:string:s;value:string:s	
+os.(*File).Chdir	f:*os.File:p	error:i
+os.(*File).Chmod	f:*os.File:p;mode:os.FileMode:u4	error:i
+os.(*File).Chown	f:*os.File:p;uid:int:i8;gid:int:i8	error:i
+os.(*File).Close	f:*os.File:p	error:i
+os.(*File).Fd	f:*os.File:p	uintptr:u8
+os.(*File).Name	f:*os.File:p	string:s
+os.(*File).Read	f:*os.File:p;b:[]byte:l	int:i8;error:i
+os.(*File).ReadAt	f:*os.File:p;b:[]byte:l;off:int64:i8	int:i8;error:i
+os.(*File).ReadDir	f:*os.File:p;n:int:i8	[]os.DirEntry:l;error:i
+os.(*File).ReadFrom	f:*os.File:p;r:io.Reader:i	int64:i8;error:i
+os.(*File).Readdir	f:*os.File:p;n:int:i8	[]os.FileInfo:l;error:i
+os.(*File).Readdirnames	f:*os.File:p;n:int:i8	[]string:l;error:i
+os.(*File).Seek	f:*os.File:p;offset:int64:i8;whence:int:i8	int64:i8;error:i
+os.(*File).SetDeadline	f:*os.File:p;t:time.Time:{u8,i8,p}	error:i
+os.(*File).SetReadDeadline	f:*os.File:p;t:time.Time:{u8,i8,p}	error:i
+os.(*File).SetWriteDeadline	f:*os.File:p;t:time.Time:{u8,i8,p}	error:i
+os.(*File).Stat	file:*os.File:p	os.FileInfo:i;error:i
+os.(*File).Sync	f:*os.File:p	error:i
+os.(*File).SyscallConn	f:*os.File:p	syscall.RawConn:i;error:i
+os.(*File).Truncate	f:*os.File:p;size:int64:i8	error:i
+os.(*File).Write	f:*os.File:p;b:[]byte:l	int:i8;error:i
+os.(*File).WriteAt	f:*os.File:p;b:[]byte:l;off:int64:i8	int:i8;error:i
+os.(*File).WriteString	f:*os.File:p;s:string:s	int:i8;error:i
+os.(*File).WriteTo	f:*os.File:p;w:io.Writer:i	int64:i8;error:i
+os.(*LinkError).Error	e:*os.LinkError:p	string:s
+os.(*LinkError).Unwrap	e:*os.LinkError:p	error:i
+os.(*Process).Kill	p:*os.Process:p	error:i
+os.(*Process).Release	p:*os.Process:p	error:i
+os.(*Process).Signal	p:*os.Process:p;sig:os.Signal:i	error:i
+os.(*Process).Wait	p:*os.Process:p	*os.ProcessState:p;error:i
+os.(*Process).WithHandle	p:*os.Process:p;f:func(handle uintptr):p	error:i
+os.(*ProcessState).ExitCode	p:*os.ProcessState:p	int:i8
+os.(*ProcessState).Exited	p:*os.ProcessState:p	bool:b
+os.(*ProcessState).Pid	p:*os.ProcessState:p	int:i8
+os.(*ProcessState).String	p:*os.ProcessState:p	string:s
+os.(*ProcessState).Success	p:*os.ProcessState:p	bool:b
+os.(*ProcessState).Sys	p:*os.ProcessState:p	any:i
+os.(*ProcessState).SysUsage	p:*os.ProcessState:p	any:i
+os.(*ProcessState).SystemTime	p:*os.ProcessState:p	time.Duration:i8
+os.(*ProcessState).UserTime	p:*os.ProcessState:p	time.Duration:i8
+os.(*Root).Chmod	r:*os.Root:p;name:string:s;mode:os.FileMode:u4	error:i
+os.(*Root).Chown	r:*os.Root:p;name:string:s;uid:int:i8;gid:int:i8	error:i
+os.(*Root).Chtimes	r:*os.Root:p;name:string:s;atime:time.Time:{u8,i8,p};mtime:time.Time:{u8,i8,p}	error:i
+os.(*Root).Close	r:*os.Root:p	error:i
+os.(*Root).Create	r:*os.Root:p;name:string:s	*os.File:p;error:i
+os.(*Root).FS	r:*os.Root:p	fs.FS:i
+os.(*Root).Lchown	r:*os.Root:p;name:string:s;uid:int:i8;gid:int:i8	error:i
+os.(*Root).Link	r:*os.Root:p;oldname:string:s;newname:string:s	error:i
+os.(*Root).Lstat	r:*os.Root:p;name:string:s	os.FileInfo:i;error:i
+os.(*Root).Mkdir	r:*os.Root:p;name:string:s;perm:os.FileMode:u4	error:i
+os.(*Root).MkdirAll	r:*os.Root:p;name:string:s;perm:os.FileMode:u4	error:i
+os.(*Root).Name	r:*os.Root:p	string:s
+os.(*Root).Open	r:*os.Root:p;name:string:s	*os.File:p;error:i
+os.(*Root).OpenFile	r:*os.Root:p;name:string:s;flag:int:i8;perm:os.FileMode:u4	*os.File:p;error:i
+os.(*Root).OpenRoot	r:*os.Root:p;name:string:s	*os.Root:p;error:i
+os.(*Root).ReadFile	r:*os.Root:p;name:string:s	[]byte:l;error:i
+os.(*Root).Readlink	r:*os.Root:p;name:string:s	string:s;error:i
+os.(*Root).Remove	r:*os.Root:p;name:string:s	error:i
+os.(*Root).RemoveAll	r:*os.Root:p;name:string:s	error:i
+os.(*Root).Rename	r:*os.Root:p;oldname:string:s;newname:string:s	error:i
+os.(*Root).Stat	r:*os.Root:p;name:string:s	os.FileInfo:i;error:i
+os.(*Root).Symlink	r:*os.Root:p;oldname:string:s;newname:string:s	error:i
+os.(*Root).WriteFile	r:*os.Root:p;name:string:s;data:[]byte:l;perm:os.FileMode:u4	error:i
+os.(*SyscallError).Error	e:*os.SyscallError:p	string:s
+os.(*SyscallError).Timeout	e:*os.SyscallError:p	bool:b
+os.(*SyscallError).Unwrap	e:*os.SyscallError:p	error:i
+os.Chdir	dir:string:s	error:i
+os.Chmod	name:string:s;mode:os.FileMode:u4	error:i
+os.Chown	name:string:s;uid:int:i8;gid:int:i8	error:i
+os.Chtimes	name:string:s;atime:time.Time:{u8,i8,p};mtime:time.Time:{u8,i8,p}	error:i
+os.Clearenv		
+os.CopyFS	dir:string:s;fsys:fs.FS:i	error:i
+os.Create	name:string:s	*os.File:p;error:i
+os.CreateTemp	dir:string:s;pattern:string:s	*os.File:p;error:i
+os.DirFS	dir:string:s	fs.FS:i
+os.Environ		[]string:l
+os.Executable		string:s;error:i
+os.Exit	code:int:i8	
+os.Expand	s:string:s;mapping:func(string) string:p	string:s
+os.ExpandEnv	s:string:s	string:s
+os.FindProcess	pid:int:i8	*os.Process:p;error:i
+os.Getegid		int:i8
+os.Getenv	key:string:s	string:s
+os.Geteuid		int:i8
+os.Getgid		int:i8
+os.Getgroups		[]int:l;error:i
+os.Getpagesize		int:i8
+os.Getpid		int:i8
+os.Getppid		int:i8
+os.Getuid		int:i8
+os.Getwd		string:s;error:i
+os.Hostname		string:s;error:i
+os.IsExist	err:error:i	bool:b
+os.IsNotExist	err:error:i	bool:b
+os.IsPathSeparator	c:uint8:u1	bool:b
+os.IsPermission	err:error:i	bool:b
+os.IsTimeout	err:error:i	bool:b
+os.Lchown	name:string:s;uid:int:i8;gid:int:i8	error:i
+os.Link	oldname:string:s;newname:string:s	error:i
+os.LookupEnv	key:string:s	string:s;bool:b
+os.Lstat	name:string:s	os.FileInfo:i;error:i
+os.Mkdir	name:string:s;perm:os.FileMode:u4	error:i
+os.MkdirAll	path:string:s;perm:os.FileMode:u4	error:i
+os.MkdirTemp	dir:string:s;pattern:string:s	string:s;error:i
+os.NewFile	fd:uintptr:u8;name:string:s	*os.File:p
+os.NewSyscallError	syscall:string:s;err:error:i	error:i
+os.Open	name:string:s	*os.File:p;error:i
+os.OpenFile	name:string:s;flag:int:i8;perm:os.FileMode:u4	*os.File:p;error:i
+os.OpenInRoot	dir:string:s;name:string:s	*os.File:p;error:i
+os.OpenRoot	name:string:s	*os.Root:p;error:i
+os.Pipe		*os.File:p;*os.File:p;error:i
+os.ReadDir	name:string:s	[]os.DirEntry:l;error:i
+os.ReadFile	name:string:s	[]byte:l;error:i
+os.Readlink	name:string:s	string:s;error:i
+os.Remove	name:string:s	error:i
+os.RemoveAll	path:string:s	error:i
+os.Rename	oldpath:string:s;newpath:string:s	error:i
+os.SameFile	fi1:os.FileInfo:i;fi2:os.FileInfo:i	bool:b
+os.Setenv	key:string:s;value:string:s	error:i
+os.StartProcess	name:string:s;argv:[]string:l;attr:*os.ProcAttr:p	*os.Process:p;error:i
+os.Stat	name:string:s	os.FileInfo:i;error:i
+os.Symlink	oldname:string:s;newname:string:s	error:i
+os.TempDir		string:s
+os.Truncate	name:string:s;size:int64:i8	error:i
+os.Unsetenv	key:string:s	error:i
+os.UserCacheDir		string:s;error:i
+os.UserConfigDir		string:s;error:i
+os.UserHomeDir		string:s;error:i
+os.WriteFile	name:string:s;data:[]byte:l;perm:os.FileMode:u4	error:i
+os/exec.(*Cmd).CombinedOutput	c:*exec.Cmd:p	[]byte:l;error:i
+os/exec.(*Cmd).Environ	c:*exec.Cmd:p	[]string:l
+os/exec.(*Cmd).Output	c:*exec.Cmd:p	[]byte:l;error:i
+os/exec.(*Cmd).Run	c:*exec.Cmd:p	error:i
+os/exec.(*Cmd).Start	c:*exec.Cmd:p	error:i
+os/exec.(*Cmd).StderrPipe	c:*exec.Cmd:p	io.ReadCloser:i;error:i
+os/exec.(*Cmd).StdinPipe	c:*exec.Cmd:p	io.WriteCloser:i;error:i
+os/exec.(*Cmd).StdoutPipe	c:*exec.Cmd:p	io.ReadCloser:i;error:i
+os/exec.(*Cmd).String	c:*exec.Cmd:p	string:s
+os/exec.(*Cmd).Wait	c:*exec.Cmd:p	error:i
+os/exec.(*Error).Error	e:*exec.Error:p	string:s
+os/exec.(*Error).Unwrap	e:*exec.Error:p	error:i
+os/exec.(*ExitError).Error	e:*exec.ExitError:p	string:s
+os/exec.Command	name:string:s;arg:...string:l	*exec.Cmd:p
+os/exec.CommandContext	ctx:context.Context:i;name:string:s;arg:...string:l	*exec.Cmd:p
+os/exec.LookPath	file:string:s	string:s;error:i
+os/signal.Ignore	sig:...os.Signal:l	
+os/signal.Ignored	sig:os.Signal:i	bool:b
+os/signal.Notify	c:chan<- os.Signal:p;sig:...os.Signal:l	
+os/signal.NotifyContext	parent:context.Context:i;signals:...os.Signal:l	context.Context:i;context.CancelFunc:p
+os/signal.Reset	sig:...os.Signal:l	
+os/signal.Stop	c:chan<- os.Signal:p	
+path.Base	path:string:s	string:s
+path.Clean	path:string:s	string:s
+path.Dir	path:string:s	string:s
+path.Ext	path:string:s	string:s
+path.IsAbs	path:string:s	bool:b
+path.Join	elem:...string:l	string:s
+path.Match	pattern:string:s;name:string:s	bool:b;error:i
+path.Split	path:string:s	string:s;string:s
+path/filepath.Abs	path:string:s	string:s;error:i
+path/filepath.Base	path:string:s	string:s
+path/filepath.Clean	path:string:s	string:s
+path/filepath.Dir	path:string:s	string:s
+path/filepath.EvalSymlinks	path:string:s	string:s;error:i
+path/filepath.Ext	path:string:s	string:s
+path/filepath.FromSlash	path:string:s	string:s
+path/filepath.Glob	pattern:string:s	[]string:l;error:i
+path/filepath.HasPrefix	p:string:s;prefix:string:s	bool:b
+path/filepath.IsAbs	path:string:s	bool:b
+path/filepath.IsLocal	path:string:s	bool:b
+path/filepath.Join	elem:...string:l	string:s
+path/filepath.Localize	path:string:s	string:s;error:i
+path/filepath.Match	pattern:string:s;name:string:s	bool:b;error:i
+path/filepath.Rel	basePath:string:s;targPath:string:s	string:s;error:i
+path/filepath.Split	path:string:s	string:s;string:s
+path/filepath.SplitList	path:string:s	[]string:l
+path/filepath.ToSlash	path:string:s	string:s
+path/filepath.VolumeName	path:string:s	string:s
+path/filepath.Walk	root:string:s;fn:filepath.WalkFunc:p	error:i
+path/filepath.WalkDir	root:string:s;fn:fs.WalkDirFunc:p	error:i
+reflect.(*MapIter).Key	iter:*reflect.MapIter:p	reflect.Value:{p,p,u8}
+reflect.(*MapIter).Next	iter:*reflect.MapIter:p	bool:b
+reflect.(*MapIter).Reset	iter:*reflect.MapIter:p;v:reflect.Value:{p,p,u8}	
+reflect.(*MapIter).Value	iter:*reflect.MapIter:p	reflect.Value:{p,p,u8}
+reflect.(*ValueError).Error	e:*reflect.ValueError:p	string:s
+reflect.Append	s:reflect.Value:{p,p,u8};x:...reflect.Value:l	reflect.Value:{p,p,u8}
+reflect.AppendSlice	s:reflect.Value:{p,p,u8};t:reflect.Value:{p,p,u8}	reflect.Value:{p,p,u8}
+reflect.ArrayOf	length:int:i8;elem:reflect.Type:i	reflect.Type:i
+reflect.ChanDir.String	d:reflect.ChanDir:i8	string:s
+reflect.ChanOf	dir:reflect.ChanDir:i8;t:reflect.Type:i	reflect.Type:i
+reflect.Copy	dst:reflect.Value:{p,p,u8};src:reflect.Value:{p,p,u8}	int:i8
+reflect.DeepEqual	x:any:i;y:any:i	bool:b
+reflect.FuncOf	in:[]reflect.Type:l;out:[]reflect.Type:l;variadic:bool:b	reflect.Type:i
+reflect.Indirect	v:reflect.Value:{p,p,u8}	reflect.Value:{p,p,u8}
+reflect.Kind.String	k:reflect.Kind:u8	string:s
+reflect.MakeChan	typ:reflect.Type:i;buffer:int:i8	reflect.Value:{p,p,u8}
+reflect.MakeFunc	typ:reflect.Type:i;fn:func(args []reflect.Value) (results []reflect.Value):p	reflect.Value:{p,p,u8}
+reflect.MakeMap	typ:reflect.Type:i	reflect.Value:{p,p,u8}
+reflect.MakeMapWithSize	typ:reflect.Type:i;n:int:i8	reflect.Value:{p,p,u8}
+reflect.MakeSlice	typ:reflect.Type:i;len:int:i8;cap:int:i8	reflect.Value:{p,p,u8}
+reflect.MapOf	key:reflect.Type:i;elem:reflect.Type:i	reflect.Type:i
+reflect.Method.IsExported	m:reflect.Method:{s,s,i,{p,p,u8},i8}	bool:b
+reflect.New	typ:reflect.Type:i	reflect.Value:{p,p,u8}
+reflect.NewAt	typ:reflect.Type:i;p:unsafe.Pointer:p	reflect.Value:{p,p,u8}
+reflect.PointerTo	t:reflect.Type:i	reflect.Type:i
+reflect.PtrTo	t:reflect.Type:i	reflect.Type:i
+reflect.Select	cases:[]reflect.SelectCase:l	int:i8;reflect.Value:{p,p,u8};bool:b
+reflect.SliceAt	typ:reflect.Type:i;p:unsafe.Pointer:p;n:int:i8	reflect.Value:{p,p,u8}
+reflect.SliceOf	t:reflect.Type:i	reflect.Type:i
+reflect.StructOf	fields:[]reflect.StructField:l	reflect.Type:i
+reflect.StructTag.Get	tag:reflect.StructTag:s;key:string:s	string:s
+reflect.StructTag.Lookup	tag:reflect.StructTag:s;key:string:s	string:s;bool:b
+reflect.Swapper	slice:any:i	func(i int, j int):p
+reflect.TypeOf	i:any:i	reflect.Type:i
+reflect.Value.Addr	v:reflect.Value:{p,p,u8}	reflect.Value:{p,p,u8}
+reflect.Value.Bool	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.Bytes	v:reflect.Value:{p,p,u8}	[]byte:l
+reflect.Value.Call	v:reflect.Value:{p,p,u8};in:[]reflect.Value:l	[]reflect.Value:l
+reflect.Value.CallSlice	v:reflect.Value:{p,p,u8};in:[]reflect.Value:l	[]reflect.Value:l
+reflect.Value.CanAddr	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.CanComplex	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.CanConvert	v:reflect.Value:{p,p,u8};t:reflect.Type:i	bool:b
+reflect.Value.CanFloat	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.CanInt	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.CanInterface	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.CanSet	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.CanUint	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.Cap	v:reflect.Value:{p,p,u8}	int:i8
+reflect.Value.Clear	v:reflect.Value:{p,p,u8}	
+reflect.Value.Close	v:reflect.Value:{p,p,u8}	
+reflect.Value.Comparable	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.Complex	v:reflect.Value:{p,p,u8}	complex128:{f8,f8}
+reflect.Value.Convert	v:reflect.Value:{p,p,u8};t:reflect.Type:i	reflect.Value:{p,p,u8}
+reflect.Value.Elem	v:reflect.Value:{p,p,u8}	reflect.Value:{p,p,u8}
+reflect.Value.Equal	v:reflect.Value:{p,p,u8};u:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.Field	v:reflect.Value:{p,p,u8};i:int:i8	reflect.Value:{p,p,u8}
+reflect.Value.FieldByIndex	v:reflect.Value:{p,p,u8};index:[]int:l	reflect.Value:{p,p,u8}
+reflect.Value.FieldByIndexErr	v:reflect.Value:{p,p,u8};index:[]int:l	reflect.Value:{p,p,u8};error:i
+reflect.Value.FieldByName	v:reflect.Value:{p,p,u8};name:string:s	reflect.Value:{p,p,u8}
+reflect.Value.FieldByNameFunc	v:reflect.Value:{p,p,u8};match:func(string) bool:p	reflect.Value:{p,p,u8}
+reflect.Value.Fields	v:reflect.Value:{p,p,u8}	iter.Seq2[reflect.StructField, reflect.Value]:p
+reflect.Value.Float	v:reflect.Value:{p,p,u8}	float64:f8
+reflect.Value.Grow	v:reflect.Value:{p,p,u8};n:int:i8	
+reflect.Value.Index	v:reflect.Value:{p,p,u8};i:int:i8	reflect.Value:{p,p,u8}
+reflect.Value.Int	v:reflect.Value:{p,p,u8}	int64:i8
+reflect.Value.Interface	v:reflect.Value:{p,p,u8}	any:i
+reflect.Value.IsNil	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.IsValid	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.IsZero	v:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.Kind	v:reflect.Value:{p,p,u8}	reflect.Kind:u8
+reflect.Value.Len	v:reflect.Value:{p,p,u8}	int:i8
+reflect.Value.MapIndex	v:reflect.Value:{p,p,u8};key:reflect.Value:{p,p,u8}	reflect.Value:{p,p,u8}
+reflect.Value.MapKeys	v:reflect.Value:{p,p,u8}	[]reflect.Value:l
+reflect.Value.MapRange	v:reflect.Value:{p,p,u8}	*reflect.MapIter:p
+reflect.Value.Method	v:reflect.Value:{p,p,u8};i:int:i8	reflect.Value:{p,p,u8}
+reflect.Value.MethodByName	v:reflect.Value:{p,p,u8};name:string:s	reflect.Value:{p,p,u8}
+reflect.Value.Methods	v:reflect.Value:{p,p,u8}	iter.Seq2[reflect.Method, reflect.Value]:p
+reflect.Value.NumField	v:reflect.Value:{p,p,u8}	int:i8
+reflect.Value.NumMethod	v:reflect.Value:{p,p,u8}	int:i8
+reflect.Value.OverflowComplex	v:reflect.Value:{p,p,u8};x:complex128:{f8,f8}	bool:b
+reflect.Value.OverflowFloat	v:reflect.Value:{p,p,u8};x:float64:f8	bool:b
+reflect.Value.OverflowInt	v:reflect.Value:{p,p,u8};x:int64:i8	bool:b
+reflect.Value.OverflowUint	v:reflect.Value:{p,p,u8};x:uint64:u8	bool:b
+reflect.Value.Pointer	v:reflect.Value:{p,p,u8}	uintptr:u8
+reflect.Value.Recv	v:reflect.Value:{p,p,u8}	reflect.Value:{p,p,u8};bool:b
+reflect.Value.Send	v:reflect.Value:{p,p,u8};x:reflect.Value:{p,p,u8}	
+reflect.Value.Seq	v:reflect.Value:{p,p,u8}	iter.Seq[reflect.Value]:p
+reflect.Value.Seq2	v:reflect.Value:{p,p,u8}	iter.Seq2[reflect.Value, reflect.Value]:p
+reflect.Value.Set	v:reflect.Value:{p,p,u8};x:reflect.Value:{p,p,u8}	
+reflect.Value.SetBool	v:reflect.Value:{p,p,u8};x:bool:b	
+reflect.Value.SetBytes	v:reflect.Value:{p,p,u8};x:[]byte:l	
+reflect.Value.SetCap	v:reflect.Value:{p,p,u8};n:int:i8	
+reflect.Value.SetComplex	v:reflect.Value:{p,p,u8};x:complex128:{f8,f8}	
+reflect.Value.SetFloat	v:reflect.Value:{p,p,u8};x:float64:f8	
+reflect.Value.SetInt	v:reflect.Value:{p,p,u8};x:int64:i8	
+reflect.Value.SetIterKey	v:reflect.Value:{p,p,u8};iter:*reflect.MapIter:p	
+reflect.Value.SetIterValue	v:reflect.Value:{p,p,u8};iter:*reflect.MapIter:p	
+reflect.Value.SetLen	v:reflect.Value:{p,p,u8};n:int:i8	
+reflect.Value.SetMapIndex	v:reflect.Value:{p,p,u8};key:reflect.Value:{p,p,u8};elem:reflect.Value:{p,p,u8}	
+reflect.Value.SetPointer	v:reflect.Value:{p,p,u8};x:unsafe.Pointer:p	
+reflect.Value.SetString	v:reflect.Value:{p,p,u8};x:string:s	
+reflect.Value.SetUint	v:reflect.Value:{p,p,u8};x:uint64:u8	
+reflect.Value.SetZero	v:reflect.Value:{p,p,u8}	
+reflect.Value.Slice	v:reflect.Value:{p,p,u8};i:int:i8;j:int:i8	reflect.Value:{p,p,u8}
+reflect.Value.Slice3	v:reflect.Value:{p,p,u8};i:int:i8;j:int:i8;k:int:i8	reflect.Value:{p,p,u8}
+reflect.Value.String	v:reflect.Value:{p,p,u8}	string:s
+reflect.Value.TryRecv	v:reflect.Value:{p,p,u8}	reflect.Value:{p,p,u8};bool:b
+reflect.Value.TrySend	v:reflect.Value:{p,p,u8};x:reflect.Value:{p,p,u8}	bool:b
+reflect.Value.Type	v:reflect.Value:{p,p,u8}	reflect.Type:i
+reflect.Value.Uint	v:reflect.Value:{p,p,u8}	uint64:u8
+reflect.Value.UnsafeAddr	v:reflect.Value:{p,p,u8}	uintptr:u8
+reflect.Value.UnsafePointer	v:reflect.Value:{p,p,u8}	unsafe.Pointer:p
+reflect.ValueOf	i:any:i	reflect.Value:{p,p,u8}
+reflect.VisibleFields	t:reflect.Type:i	[]reflect.StructField:l
+reflect.Zero	typ:reflect.Type:i	reflect.Value:{p,p,u8}
+regexp.(*Regexp).AppendText	re:*regexp.Regexp:p;b:[]byte:l	[]byte:l;error:i
+regexp.(*Regexp).Copy	re:*regexp.Regexp:p	*regexp.Regexp:p
+regexp.(*Regexp).Expand	re:*regexp.Regexp:p;dst:[]byte:l;template:[]byte:l;src:[]byte:l;match:[]int:l	[]byte:l
+regexp.(*Regexp).ExpandString	re:*regexp.Regexp:p;dst:[]byte:l;template:string:s;src:string:s;match:[]int:l	[]byte:l
+regexp.(*Regexp).Find	re:*regexp.Regexp:p;b:[]byte:l	[]byte:l
+regexp.(*Regexp).FindAll	re:*regexp.Regexp:p;b:[]byte:l;n:int:i8	[][]byte:l
+regexp.(*Regexp).FindAllIndex	re:*regexp.Regexp:p;b:[]byte:l;n:int:i8	[][]int:l
+regexp.(*Regexp).FindAllString	re:*regexp.Regexp:p;s:string:s;n:int:i8	[]string:l
+regexp.(*Regexp).FindAllStringIndex	re:*regexp.Regexp:p;s:string:s;n:int:i8	[][]int:l
+regexp.(*Regexp).FindAllStringSubmatch	re:*regexp.Regexp:p;s:string:s;n:int:i8	[][]string:l
+regexp.(*Regexp).FindAllStringSubmatchIndex	re:*regexp.Regexp:p;s:string:s;n:int:i8	[][]int:l
+regexp.(*Regexp).FindAllSubmatch	re:*regexp.Regexp:p;b:[]byte:l;n:int:i8	[][][]byte:l
+regexp.(*Regexp).FindAllSubmatchIndex	re:*regexp.Regexp:p;b:[]byte:l;n:int:i8	[][]int:l
+regexp.(*Regexp).FindIndex	re:*regexp.Regexp:p;b:[]byte:l	[]int:l
+regexp.(*Regexp).FindReaderIndex	re:*regexp.Regexp:p;r:io.RuneReader:i	[]int:l
+regexp.(*Regexp).FindReaderSubmatchIndex	re:*regexp.Regexp:p;r:io.RuneReader:i	[]int:l
+regexp.(*Regexp).FindString	re:*regexp.Regexp:p;s:string:s	string:s
+regexp.(*Regexp).FindStringIndex	re:*regexp.Regexp:p;s:string:s	[]int:l
+regexp.(*Regexp).FindStringSubmatch	re:*regexp.Regexp:p;s:string:s	[]string:l
+regexp.(*Regexp).FindStringSubmatchIndex	re:*regexp.Regexp:p;s:string:s	[]int:l
+regexp.(*Regexp).FindSubmatch	re:*regexp.Regexp:p;b:[]byte:l	[][]byte:l
+regexp.(*Regexp).FindSubmatchIndex	re:*regexp.Regexp:p;b:[]byte:l	[]int:l
+regexp.(*Regexp).LiteralPrefix	re:*regexp.Regexp:p	string:s;bool:b
+regexp.(*Regexp).Longest	re:*regexp.Regexp:p	
+regexp.(*Regexp).MarshalText	re:*regexp.Regexp:p	[]byte:l;error:i
+regexp.(*Regexp).Match	re:*regexp.Regexp:p;b:[]byte:l	bool:b
+regexp.(*Regexp).MatchReader	re:*regexp.Regexp:p;r:io.RuneReader:i	bool:b
+regexp.(*Regexp).MatchString	re:*regexp.Regexp:p;s:string:s	bool:b
+regexp.(*Regexp).NumSubexp	re:*regexp.Regexp:p	int:i8
+regexp.(*Regexp).ReplaceAll	re:*regexp.Regexp:p;src:[]byte:l;repl:[]byte:l	[]byte:l
+regexp.(*Regexp).ReplaceAllFunc	re:*regexp.Regexp:p;src:[]byte:l;repl:func([]byte) []byte:p	[]byte:l
+regexp.(*Regexp).ReplaceAllLiteral	re:*regexp.Regexp:p;src:[]byte:l;repl:[]byte:l	[]byte:l
+regexp.(*Regexp).ReplaceAllLiteralString	re:*regexp.Regexp:p;src:string:s;repl:string:s	string:s
+regexp.(*Regexp).ReplaceAllString	re:*regexp.Regexp:p;src:string:s;repl:string:s	string:s
+regexp.(*Regexp).ReplaceAllStringFunc	re:*regexp.Regexp:p;src:string:s;repl:func(string) string:p	string:s
+regexp.(*Regexp).Split	re:*regexp.Regexp:p;s:string:s;n:int:i8	[]string:l
+regexp.(*Regexp).String	re:*regexp.Regexp:p	string:s
+regexp.(*Regexp).SubexpIndex	re:*regexp.Regexp:p;name:string:s	int:i8
+regexp.(*Regexp).SubexpNames	re:*regexp.Regexp:p	[]string:l
+regexp.(*Regexp).UnmarshalText	re:*regexp.Regexp:p;text:[]byte:l	error:i
+regexp.Compile	expr:string:s	*regexp.Regexp:p;error:i
+regexp.CompilePOSIX	expr:string:s	*regexp.Regexp:p;error:i
+regexp.Match	pattern:string:s;b:[]byte:l	bool:b;error:i
+regexp.MatchReader	pattern:string:s;r:io.RuneReader:i	bool:b;error:i
+regexp.MatchString	pattern:string:s;s:string:s	bool:b;error:i
+regexp.MustCompile	str:string:s	*regexp.Regexp:p
+regexp.MustCompilePOSIX	str:string:s	*regexp.Regexp:p
+regexp.QuoteMeta	s:string:s	string:s
+runtime.(*Frames).Next	ci:*runtime.Frames:p	runtime.Frame:{u8,p,s,s,i8,i8,u8,{p,p}};bool:b
+runtime.(*Func).Entry	f:*runtime.Func:p	uintptr:u8
+runtime.(*Func).FileLine	f:*runtime.Func:p;pc:uintptr:u8	string:s;int:i8
+runtime.(*Func).Name	f:*runtime.Func:p	string:s
+runtime.(*MemProfileRecord).InUseBytes	r:*runtime.MemProfileRecord:p	int64:i8
+runtime.(*MemProfileRecord).InUseObjects	r:*runtime.MemProfileRecord:p	int64:i8
+runtime.(*MemProfileRecord).Stack	r:*runtime.MemProfileRecord:p	[]uintptr:l
+runtime.(*PanicNilError).Error	recv:*runtime.PanicNilError:p	string:s
+runtime.(*PanicNilError).RuntimeError	recv:*runtime.PanicNilError:p	
+runtime.(*Pinner).Pin	p:*runtime.Pinner:p;pointer:any:i	
+runtime.(*Pinner).Unpin	p:*runtime.Pinner:p	
+runtime.(*StackRecord).Stack	r:*runtime.StackRecord:p	[]uintptr:l
+runtime.(*TypeAssertionError).Error	e:*runtime.TypeAssertionError:p	string:s
+runtime.(*TypeAssertionError).RuntimeError	recv:*runtime.TypeAssertionError:p	
+runtime.BlockProfile	p:[]runtime.BlockProfileRecord:l	int:i8;bool:b
+runtime.Breakpoint		
+runtime.CPUProfile		[]byte:l
+runtime.Caller	skip:int:i8	uintptr:u8;string:s;int:i8;bool:b
+runtime.Callers	skip:int:i8;pc:[]uintptr:l	int:i8
+runtime.CallersFrames	callers:[]uintptr:l	*runtime.Frames:p
+runtime.Cleanup.Stop	c:runtime.Cleanup:{u8,u8}	
+runtime.FuncForPC	pc:uintptr:u8	*runtime.Func:p
+runtime.GC		
+runtime.GOMAXPROCS	n:int:i8	int:i8
+runtime.GOROOT		string:s
+runtime.Goexit		
+runtime.GoroutineProfile	p:[]runtime.StackRecord:l	int:i8;bool:b
+runtime.Gosched		
+runtime.KeepAlive	x:any:i	
+runtime.LockOSThread		
+runtime.MemProfile	p:[]runtime.MemProfileRecord:l;inuseZero:bool:b	int:i8;bool:b
+runtime.MutexProfile	p:[]runtime.BlockProfileRecord:l	int:i8;bool:b
+runtime.NumCPU		int:i8
+runtime.NumCgoCall		int64:i8
+runtime.NumGoroutine		int:i8
+runtime.ReadMemStats	m:*runtime.MemStats:p	
+runtime.ReadTrace		[]byte:l
+runtime.SetBlockProfileRate	rate:int:i8	
+runtime.SetCPUProfileRate	hz:int:i8	
+runtime.SetCgoTraceback	version:int:i8;traceback:unsafe.Pointer:p;context:unsafe.Pointer:p;symbolizer:unsafe.Pointer:p	
+runtime.SetDefaultGOMAXPROCS		
+runtime.SetFinalizer	obj:any:i;finalizer:any:i	
+runtime.SetMutexProfileFraction	rate:int:i8	int:i8
+runtime.Stack	buf:[]byte:l;all:bool:b	int:i8
+runtime.StartTrace		error:i
+runtime.StopTrace		
+runtime.ThreadCreateProfile	p:[]runtime.StackRecord:l	int:i8;bool:b
+runtime.UnlockOSThread		
+runtime.Version		string:s
+sort.Find	n:int:i8;cmp:func(int) int:p	int:i8;bool:b
+sort.Float64Slice.Len	x:sort.Float64Slice:l	int:i8
+sort.Float64Slice.Less	x:sort.Float64Slice:l;i:int:i8;j:int:i8	bool:b
+sort.Float64Slice.Search	p:sort.Float64Slice:l;x:float64:f8	int:i8
+sort.Float64Slice.Sort	x:sort.Float64Slice:l	
+sort.Float64Slice.Swap	x:sort.Float64Slice:l;i:int:i8;j:int:i8	
+sort.Float64s	x:[]float64:l	
+sort.Float64sAreSorted	x:[]float64:l	bool:b
+sort.IntSlice.Len	x:sort.IntSlice:l	int:i8
+sort.IntSlice.Less	x:sort.IntSlice:l;i:int:i8;j:int:i8	bool:b
+sort.IntSlice.Search	p:sort.IntSlice:l;x:int:i8	int:i8
+sort.IntSlice.Sort	x:sort.IntSlice:l	
+sort.IntSlice.Swap	x:sort.IntSlice:l;i:int:i8;j:int:i8	
+sort.Ints	x:[]int:l	
+sort.IntsAreSorted	x:[]int:l	bool:b
+sort.IsSorted	data:sort.Interface:i	bool:b
+sort.Reverse	data:sort.Interface:i	sort.Interface:i
+sort.Search	n:int:i8;f:func(int) bool:p	int:i8
+sort.SearchFloat64s	a:[]float64:l;x:float64:f8	int:i8
+sort.SearchInts	a:[]int:l;x:int:i8	int:i8
+sort.SearchStrings	a:[]string:l;x:string:s	int:i8
+sort.Slice	x:any:i;less:func(i int, j int) bool:p	
+sort.SliceIsSorted	x:any:i;less:func(i int, j int) bool:p	bool:b
+sort.SliceStable	x:any:i;less:func(i int, j int) bool:p	
+sort.Sort	data:sort.Interface:i	
+sort.Stable	data:sort.Interface:i	
+sort.StringSlice.Len	x:sort.StringSlice:l	int:i8
+sort.StringSlice.Less	x:sort.StringSlice:l;i:int:i8;j:int:i8	bool:b
+sort.StringSlice.Search	p:sort.StringSlice:l;x:string:s	int:i8
+sort.StringSlice.Sort	x:sort.StringSlice:l	
+sort.StringSlice.Swap	x:sort.StringSlice:l;i:int:i8;j:int:i8	
+sort.Strings	x:[]string:l	
+sort.StringsAreSorted	x:[]string:l	bool:b
+strconv.(*NumError).Error	e:*strconv.NumError:p	string:s
+strconv.(*NumError).Unwrap	e:*strconv.NumError:p	error:i
+strconv.AppendBool	dst:[]byte:l;b:bool:b	[]byte:l
+strconv.AppendFloat	dst:[]byte:l;f:float64:f8;fmt:byte:u1;prec:int:i8;bitSize:int:i8	[]byte:l
+strconv.AppendInt	dst:[]byte:l;i:int64:i8;base:int:i8	[]byte:l
+strconv.AppendQuote	dst:[]byte:l;s:string:s	[]byte:l
+strconv.AppendQuoteRune	dst:[]byte:l;r:rune:i4	[]byte:l
+strconv.AppendQuoteRuneToASCII	dst:[]byte:l;r:rune:i4	[]byte:l
+strconv.AppendQuoteRuneToGraphic	dst:[]byte:l;r:rune:i4	[]byte:l
+strconv.AppendQuoteToASCII	dst:[]byte:l;s:string:s	[]byte:l
+strconv.AppendQuoteToGraphic	dst:[]byte:l;s:string:s	[]byte:l
+strconv.AppendUint	dst:[]byte:l;i:uint64:u8;base:int:i8	[]byte:l
+strconv.Atoi	s:string:s	int:i8;error:i
+strconv.CanBackquote	s:string:s	bool:b
+strconv.FormatBool	b:bool:b	string:s
+strconv.FormatComplex	c:complex128:{f8,f8};fmt:byte:u1;prec:int:i8;bitSize:int:i8	string:s
+strconv.FormatFloat	f:float64:f8;fmt:byte:u1;prec:int:i8;bitSize:int:i8	string:s
+strconv.FormatInt	i:int64:i8;base:int:i8	string:s
+strconv.FormatUint	i:uint64:u8;base:int:i8	string:s
+strconv.IsGraphic	r:rune:i4	bool:b
+strconv.IsPrint	r:rune:i4	bool:b
+strconv.Itoa	i:int:i8	string:s
+strconv.ParseBool	str:string:s	bool:b;error:i
+strconv.ParseComplex	s:string:s;bitSize:int:i8	complex128:{f8,f8};error:i
+strconv.ParseFloat	s:string:s;bitSize:int:i8	float64:f8;error:i
+strconv.ParseInt	s:string:s;base:int:i8;bitSize:int:i8	int64:i8;error:i
+strconv.ParseUint	s:string:s;base:int:i8;bitSize:int:i8	uint64:u8;error:i
+strconv.Quote	s:string:s	string:s
+strconv.QuoteRune	r:rune:i4	string:s
+strconv.QuoteRuneToASCII	r:rune:i4	string:s
+strconv.QuoteRuneToGraphic	r:rune:i4	string:s
+strconv.QuoteToASCII	s:string:s	string:s
+strconv.QuoteToGraphic	s:string:s	string:s
+strconv.QuotedPrefix	s:string:s	string:s;error:i
+strconv.Unquote	s:string:s	string:s;error:i
+strconv.UnquoteChar	s:string:s;quote:byte:u1	rune:i4;bool:b;string:s;error:i
+strings.(*Builder).Cap	b:*strings.Builder:p	int:i8
+strings.(*Builder).Grow	b:*strings.Builder:p;n:int:i8	
+strings.(*Builder).Len	b:*strings.Builder:p	int:i8
+strings.(*Builder).Reset	b:*strings.Builder:p	
+strings.(*Builder).String	b:*strings.Builder:p	string:s
+strings.(*Builder).Write	b:*strings.Builder:p;p:[]byte:l	int:i8;error:i
+strings.(*Builder).WriteByte	b:*strings.Builder:p;c:byte:u1	error:i
+strings.(*Builder).WriteRune	b:*strings.Builder:p;r:rune:i4	int:i8;error:i
+strings.(*Builder).WriteString	b:*strings.Builder:p;s:string:s	int:i8;error:i
+strings.(*Reader).Len	r:*strings.Reader:p	int:i8
+strings.(*Reader).Read	r:*strings.Reader:p;b:[]byte:l	int:i8;error:i
+strings.(*Reader).ReadAt	r:*strings.Reader:p;b:[]byte:l;off:int64:i8	int:i8;error:i
+strings.(*Reader).ReadByte	r:*strings.Reader:p	byte:u1;error:i
+strings.(*Reader).ReadRune	r:*strings.Reader:p	rune:i4;int:i8;error:i
+strings.(*Reader).Reset	r:*strings.Reader:p;s:string:s	
+strings.(*Reader).Seek	r:*strings.Reader:p;offset:int64:i8;whence:int:i8	int64:i8;error:i
+strings.(*Reader).Size	r:*strings.Reader:p	int64:i8
+strings.(*Reader).UnreadByte	r:*strings.Reader:p	error:i
+strings.(*Reader).UnreadRune	r:*strings.Reader:p	error:i
+strings.(*Reader).WriteTo	r:*strings.Reader:p;w:io.Writer:i	int64:i8;error:i
+strings.(*Replacer).Replace	r:*strings.Replacer:p;s:string:s	string:s
+strings.(*Replacer).WriteString	r:*strings.Replacer:p;w:io.Writer:i;s:string:s	int:i8;error:i
+strings.Clone	s:string:s	string:s
+strings.Compare	a:string:s;b:string:s	int:i8
+strings.Contains	s:string:s;substr:string:s	bool:b
+strings.ContainsAny	s:string:s;chars:string:s	bool:b
+strings.ContainsFunc	s:string:s;f:func(rune) bool:p	bool:b
+strings.ContainsRune	s:string:s;r:rune:i4	bool:b
+strings.Count	s:string:s;substr:string:s	int:i8
+strings.Cut	s:string:s;sep:string:s	string:s;string:s;bool:b
+strings.CutLast	s:string:s;sep:string:s	string:s;string:s;bool:b
+strings.CutPrefix	s:string:s;prefix:string:s	string:s;bool:b
+strings.CutSuffix	s:string:s;suffix:string:s	string:s;bool:b
+strings.EqualFold	s:string:s;t:string:s	bool:b
+strings.Fields	s:string:s	[]string:l
+strings.FieldsFunc	s:string:s;f:func(rune) bool:p	[]string:l
+strings.FieldsFuncSeq	s:string:s;f:func(rune) bool:p	iter.Seq[string]:p
+strings.FieldsSeq	s:string:s	iter.Seq[string]:p
+strings.HasPrefix	s:string:s;prefix:string:s	bool:b
+strings.HasSuffix	s:string:s;suffix:string:s	bool:b
+strings.Index	s:string:s;substr:string:s	int:i8
+strings.IndexAny	s:string:s;chars:string:s	int:i8
+strings.IndexByte	s:string:s;c:byte:u1	int:i8
+strings.IndexFunc	s:string:s;f:func(rune) bool:p	int:i8
+strings.IndexRune	s:string:s;r:rune:i4	int:i8
+strings.Join	elems:[]string:l;sep:string:s	string:s
+strings.LastIndex	s:string:s;substr:string:s	int:i8
+strings.LastIndexAny	s:string:s;chars:string:s	int:i8
+strings.LastIndexByte	s:string:s;c:byte:u1	int:i8
+strings.LastIndexFunc	s:string:s;f:func(rune) bool:p	int:i8
+strings.Lines	s:string:s	iter.Seq[string]:p
+strings.Map	mapping:func(rune) rune:p;s:string:s	string:s
+strings.NewReader	s:string:s	*strings.Reader:p
+strings.NewReplacer	oldnew:...string:l	*strings.Replacer:p
+strings.Repeat	s:string:s;count:int:i8	string:s
+strings.Replace	s:string:s;old:string:s;new:string:s;n:int:i8	string:s
+strings.ReplaceAll	s:string:s;old:string:s;new:string:s	string:s
+strings.Split	s:string:s;sep:string:s	[]string:l
+strings.SplitAfter	s:string:s;sep:string:s	[]string:l
+strings.SplitAfterN	s:string:s;sep:string:s;n:int:i8	[]string:l
+strings.SplitAfterSeq	s:string:s;sep:string:s	iter.Seq[string]:p
+strings.SplitN	s:string:s;sep:string:s;n:int:i8	[]string:l
+strings.SplitSeq	s:string:s;sep:string:s	iter.Seq[string]:p
+strings.Title	s:string:s	string:s
+strings.ToLower	s:string:s	string:s
+strings.ToLowerSpecial	c:unicode.SpecialCase:l;s:string:s	string:s
+strings.ToTitle	s:string:s	string:s
+strings.ToTitleSpecial	c:unicode.SpecialCase:l;s:string:s	string:s
+strings.ToUpper	s:string:s	string:s
+strings.ToUpperSpecial	c:unicode.SpecialCase:l;s:string:s	string:s
+strings.ToValidUTF8	s:string:s;replacement:string:s	string:s
+strings.Trim	s:string:s;cutset:string:s	string:s
+strings.TrimFunc	s:string:s;f:func(rune) bool:p	string:s
+strings.TrimLeft	s:string:s;cutset:string:s	string:s
+strings.TrimLeftFunc	s:string:s;f:func(rune) bool:p	string:s
+strings.TrimPrefix	s:string:s;prefix:string:s	string:s
+strings.TrimRight	s:string:s;cutset:string:s	string:s
+strings.TrimRightFunc	s:string:s;f:func(rune) bool:p	string:s
+strings.TrimSpace	s:string:s	string:s
+strings.TrimSuffix	s:string:s;suffix:string:s	string:s
+sync.(*Cond).Broadcast	c:*sync.Cond:p	
+sync.(*Cond).Signal	c:*sync.Cond:p	
+sync.(*Cond).Wait	c:*sync.Cond:p	
+sync.(*Map).Clear	m:*sync.Map:p	
+sync.(*Map).CompareAndDelete	m:*sync.Map:p;key:any:i;old:any:i	bool:b
+sync.(*Map).CompareAndSwap	m:*sync.Map:p;key:any:i;old:any:i;new:any:i	bool:b
+sync.(*Map).Delete	m:*sync.Map:p;key:any:i	
+sync.(*Map).Load	m:*sync.Map:p;key:any:i	any:i;bool:b
+sync.(*Map).LoadAndDelete	m:*sync.Map:p;key:any:i	any:i;bool:b
+sync.(*Map).LoadOrStore	m:*sync.Map:p;key:any:i;value:any:i	any:i;bool:b
+sync.(*Map).Range	m:*sync.Map:p;f:func(key any, value any) bool:p	
+sync.(*Map).Store	m:*sync.Map:p;key:any:i;value:any:i	
+sync.(*Map).Swap	m:*sync.Map:p;key:any:i;value:any:i	any:i;bool:b
+sync.(*Mutex).Lock	m:*sync.Mutex:p	
+sync.(*Mutex).TryLock	m:*sync.Mutex:p	bool:b
+sync.(*Mutex).Unlock	m:*sync.Mutex:p	
+sync.(*Once).Do	o:*sync.Once:p;f:func():p	
+sync.(*Pool).Get	p:*sync.Pool:p	any:i
+sync.(*Pool).Put	p:*sync.Pool:p;x:any:i	
+sync.(*RWMutex).Lock	rw:*sync.RWMutex:p	
+sync.(*RWMutex).RLock	rw:*sync.RWMutex:p	
+sync.(*RWMutex).RLocker	rw:*sync.RWMutex:p	sync.Locker:i
+sync.(*RWMutex).RUnlock	rw:*sync.RWMutex:p	
+sync.(*RWMutex).TryLock	rw:*sync.RWMutex:p	bool:b
+sync.(*RWMutex).TryRLock	rw:*sync.RWMutex:p	bool:b
+sync.(*RWMutex).Unlock	rw:*sync.RWMutex:p	
+sync.(*WaitGroup).Add	wg:*sync.WaitGroup:p;delta:int:i8	
+sync.(*WaitGroup).Done	wg:*sync.WaitGroup:p	
+sync.(*WaitGroup).Go	wg:*sync.WaitGroup:p;f:func():p	
+sync.(*WaitGroup).Wait	wg:*sync.WaitGroup:p	
+sync.NewCond	l:sync.Locker:i	*sync.Cond:p
+sync.OnceFunc	f:func():p	func():p
+sync/atomic.(*Bool).CompareAndSwap	x:*atomic.Bool:p;old:bool:b;new:bool:b	bool:b
+sync/atomic.(*Bool).Load	x:*atomic.Bool:p	bool:b
+sync/atomic.(*Bool).Store	x:*atomic.Bool:p;val:bool:b	
+sync/atomic.(*Bool).Swap	x:*atomic.Bool:p;new:bool:b	bool:b
+sync/atomic.(*Int32).Add	x:*atomic.Int32:p;delta:int32:i4	int32:i4
+sync/atomic.(*Int32).And	x:*atomic.Int32:p;mask:int32:i4	int32:i4
+sync/atomic.(*Int32).CompareAndSwap	x:*atomic.Int32:p;old:int32:i4;new:int32:i4	bool:b
+sync/atomic.(*Int32).Load	x:*atomic.Int32:p	int32:i4
+sync/atomic.(*Int32).Or	x:*atomic.Int32:p;mask:int32:i4	int32:i4
+sync/atomic.(*Int32).Store	x:*atomic.Int32:p;val:int32:i4	
+sync/atomic.(*Int32).Swap	x:*atomic.Int32:p;new:int32:i4	int32:i4
+sync/atomic.(*Int64).Add	x:*atomic.Int64:p;delta:int64:i8	int64:i8
+sync/atomic.(*Int64).And	x:*atomic.Int64:p;mask:int64:i8	int64:i8
+sync/atomic.(*Int64).CompareAndSwap	x:*atomic.Int64:p;old:int64:i8;new:int64:i8	bool:b
+sync/atomic.(*Int64).Load	x:*atomic.Int64:p	int64:i8
+sync/atomic.(*Int64).Or	x:*atomic.Int64:p;mask:int64:i8	int64:i8
+sync/atomic.(*Int64).Store	x:*atomic.Int64:p;val:int64:i8	
+sync/atomic.(*Int64).Swap	x:*atomic.Int64:p;new:int64:i8	int64:i8
+sync/atomic.(*Uint32).Add	x:*atomic.Uint32:p;delta:uint32:u4	uint32:u4
+sync/atomic.(*Uint32).And	x:*atomic.Uint32:p;mask:uint32:u4	uint32:u4
+sync/atomic.(*Uint32).CompareAndSwap	x:*atomic.Uint32:p;old:uint32:u4;new:uint32:u4	bool:b
+sync/atomic.(*Uint32).Load	x:*atomic.Uint32:p	uint32:u4
+sync/atomic.(*Uint32).Or	x:*atomic.Uint32:p;mask:uint32:u4	uint32:u4
+sync/atomic.(*Uint32).Store	x:*atomic.Uint32:p;val:uint32:u4	
+sync/atomic.(*Uint32).Swap	x:*atomic.Uint32:p;new:uint32:u4	uint32:u4
+sync/atomic.(*Uint64).Add	x:*atomic.Uint64:p;delta:uint64:u8	uint64:u8
+sync/atomic.(*Uint64).And	x:*atomic.Uint64:p;mask:uint64:u8	uint64:u8
+sync/atomic.(*Uint64).CompareAndSwap	x:*atomic.Uint64:p;old:uint64:u8;new:uint64:u8	bool:b
+sync/atomic.(*Uint64).Load	x:*atomic.Uint64:p	uint64:u8
+sync/atomic.(*Uint64).Or	x:*atomic.Uint64:p;mask:uint64:u8	uint64:u8
+sync/atomic.(*Uint64).Store	x:*atomic.Uint64:p;val:uint64:u8	
+sync/atomic.(*Uint64).Swap	x:*atomic.Uint64:p;new:uint64:u8	uint64:u8
+sync/atomic.(*Uintptr).Add	x:*atomic.Uintptr:p;delta:uintptr:u8	uintptr:u8
+sync/atomic.(*Uintptr).And	x:*atomic.Uintptr:p;mask:uintptr:u8	uintptr:u8
+sync/atomic.(*Uintptr).CompareAndSwap	x:*atomic.Uintptr:p;old:uintptr:u8;new:uintptr:u8	bool:b
+sync/atomic.(*Uintptr).Load	x:*atomic.Uintptr:p	uintptr:u8
+sync/atomic.(*Uintptr).Or	x:*atomic.Uintptr:p;mask:uintptr:u8	uintptr:u8
+sync/atomic.(*Uintptr).Store	x:*atomic.Uintptr:p;val:uintptr:u8	
+sync/atomic.(*Uintptr).Swap	x:*atomic.Uintptr:p;new:uintptr:u8	uintptr:u8
+sync/atomic.(*Value).CompareAndSwap	v:*atomic.Value:p;old:any:i;new:any:i	bool:b
+sync/atomic.(*Value).Load	v:*atomic.Value:p	any:i
+sync/atomic.(*Value).Store	v:*atomic.Value:p;val:any:i	
+sync/atomic.(*Value).Swap	v:*atomic.Value:p;new:any:i	any:i
+sync/atomic.AddInt32	addr:*int32:p;delta:int32:i4	int32:i4
+sync/atomic.AddInt64	addr:*int64:p;delta:int64:i8	int64:i8
+sync/atomic.AddUint32	addr:*uint32:p;delta:uint32:u4	uint32:u4
+sync/atomic.AddUint64	addr:*uint64:p;delta:uint64:u8	uint64:u8
+sync/atomic.AddUintptr	addr:*uintptr:p;delta:uintptr:u8	uintptr:u8
+sync/atomic.AndInt32	addr:*int32:p;mask:int32:i4	int32:i4
+sync/atomic.AndInt64	addr:*int64:p;mask:int64:i8	int64:i8
+sync/atomic.AndUint32	addr:*uint32:p;mask:uint32:u4	uint32:u4
+sync/atomic.AndUint64	addr:*uint64:p;mask:uint64:u8	uint64:u8
+sync/atomic.AndUintptr	addr:*uintptr:p;mask:uintptr:u8	uintptr:u8
+sync/atomic.CompareAndSwapInt32	addr:*int32:p;old:int32:i4;new:int32:i4	bool:b
+sync/atomic.CompareAndSwapInt64	addr:*int64:p;old:int64:i8;new:int64:i8	bool:b
+sync/atomic.CompareAndSwapPointer	addr:*unsafe.Pointer:p;old:unsafe.Pointer:p;new:unsafe.Pointer:p	bool:b
+sync/atomic.CompareAndSwapUint32	addr:*uint32:p;old:uint32:u4;new:uint32:u4	bool:b
+sync/atomic.CompareAndSwapUint64	addr:*uint64:p;old:uint64:u8;new:uint64:u8	bool:b
+sync/atomic.CompareAndSwapUintptr	addr:*uintptr:p;old:uintptr:u8;new:uintptr:u8	bool:b
+sync/atomic.LoadInt32	addr:*int32:p	int32:i4
+sync/atomic.LoadInt64	addr:*int64:p	int64:i8
+sync/atomic.LoadPointer	addr:*unsafe.Pointer:p	unsafe.Pointer:p
+sync/atomic.LoadUint32	addr:*uint32:p	uint32:u4
+sync/atomic.LoadUint64	addr:*uint64:p	uint64:u8
+sync/atomic.LoadUintptr	addr:*uintptr:p	uintptr:u8
+sync/atomic.OrInt32	addr:*int32:p;mask:int32:i4	int32:i4
+sync/atomic.OrInt64	addr:*int64:p;mask:int64:i8	int64:i8
+sync/atomic.OrUint32	addr:*uint32:p;mask:uint32:u4	uint32:u4
+sync/atomic.OrUint64	addr:*uint64:p;mask:uint64:u8	uint64:u8
+sync/atomic.OrUintptr	addr:*uintptr:p;mask:uintptr:u8	uintptr:u8
+sync/atomic.StoreInt32	addr:*int32:p;val:int32:i4	
+sync/atomic.StoreInt64	addr:*int64:p;val:int64:i8	
+sync/atomic.StorePointer	addr:*unsafe.Pointer:p;val:unsafe.Pointer:p	
+sync/atomic.StoreUint32	addr:*uint32:p;val:uint32:u4	
+sync/atomic.StoreUint64	addr:*uint64:p;val:uint64:u8	
+sync/atomic.StoreUintptr	addr:*uintptr:p;val:uintptr:u8	
+sync/atomic.SwapInt32	addr:*int32:p;new:int32:i4	int32:i4
+sync/atomic.SwapInt64	addr:*int64:p;new:int64:i8	int64:i8
+sync/atomic.SwapPointer	addr:*unsafe.Pointer:p;new:unsafe.Pointer:p	unsafe.Pointer:p
+sync/atomic.SwapUint32	addr:*uint32:p;new:uint32:u4	uint32:u4
+sync/atomic.SwapUint64	addr:*uint64:p;new:uint64:u8	uint64:u8
+sync/atomic.SwapUintptr	addr:*uintptr:p;new:uintptr:u8	uintptr:u8
+syscall.(*DLL).FindProc	d:*syscall.DLL:p;name:string:s	*syscall.Proc:p;error:i
+syscall.(*DLL).MustFindProc	d:*syscall.DLL:p;name:string:s	*syscall.Proc:p
+syscall.(*DLL).Release	d:*syscall.DLL:p	error:i
+syscall.(*DLLError).Error	e:*syscall.DLLError:p	string:s
+syscall.(*DLLError).Unwrap	e:*syscall.DLLError:p	error:i
+syscall.(*Filetime).Nanoseconds	ft:*syscall.Filetime:p	int64:i8
+syscall.(*LazyDLL).Handle	d:*syscall.LazyDLL:p	uintptr:u8
+syscall.(*LazyDLL).Load	d:*syscall.LazyDLL:p	error:i
+syscall.(*LazyDLL).NewProc	d:*syscall.LazyDLL:p;name:string:s	*syscall.LazyProc:p
+syscall.(*LazyProc).Addr	p:*syscall.LazyProc:p	uintptr:u8
+syscall.(*LazyProc).Call	p:*syscall.LazyProc:p;a:...uintptr:l	uintptr:u8;uintptr:u8;error:i
+syscall.(*LazyProc).Find	p:*syscall.LazyProc:p	error:i
+syscall.(*Proc).Addr	p:*syscall.Proc:p	uintptr:u8
+syscall.(*Proc).Call	p:*syscall.Proc:p;a:...uintptr:l	uintptr:u8;uintptr:u8;error:i
+syscall.(*RawSockaddrAny).Sockaddr	rsa:*syscall.RawSockaddrAny:p	syscall.Sockaddr:i;error:i
+syscall.(*SID).Copy	sid:*syscall.SID:p	*syscall.SID:p;error:i
+syscall.(*SID).Len	sid:*syscall.SID:p	int:i8
+syscall.(*SID).LookupAccount	sid:*syscall.SID:p;system:string:s	string:s;string:s;uint32:u4;error:i
+syscall.(*SID).String	sid:*syscall.SID:p	string:s;error:i
+syscall.(*Timespec).Nano	ts:*syscall.Timespec:p	int64:i8
+syscall.(*Timespec).Unix	ts:*syscall.Timespec:p	int64:i8;int64:i8
+syscall.(*Timeval).Nano	tv:*syscall.Timeval:p	int64:i8
+syscall.(*Timeval).Nanoseconds	tv:*syscall.Timeval:p	int64:i8
+syscall.(*Timeval).Unix	tv:*syscall.Timeval:p	int64:i8;int64:i8
+syscall.Accept	fd:syscall.Handle:u8	syscall.Handle:u8;syscall.Sockaddr:i;error:i
+syscall.AcceptEx	ls:syscall.Handle:u8;as:syscall.Handle:u8;buf:*byte:p;rxdatalen:uint32:u4;laddrlen:uint32:u4;raddrlen:uint32:u4;recvd:*uint32:p;overlapped:*syscall.Overlapped:p	error:i
+syscall.Bind	fd:syscall.Handle:u8;sa:syscall.Sockaddr:i	error:i
+syscall.BytePtrFromString	s:string:s	*byte:p;error:i
+syscall.ByteSliceFromString	s:string:s	[]byte:l;error:i
+syscall.CancelIo	s:syscall.Handle:u8	error:i
+syscall.CancelIoEx	s:syscall.Handle:u8;o:*syscall.Overlapped:p	error:i
+syscall.CertAddCertificateContextToStore	store:syscall.Handle:u8;certContext:*syscall.CertContext:p;addDisposition:uint32:u4;storeContext:**syscall.CertContext:p	error:i
+syscall.CertCloseStore	store:syscall.Handle:u8;flags:uint32:u4	error:i
+syscall.CertCreateCertificateContext	certEncodingType:uint32:u4;certEncoded:*byte:p;encodedLen:uint32:u4	*syscall.CertContext:p;error:i
+syscall.CertEnumCertificatesInStore	store:syscall.Handle:u8;prevContext:*syscall.CertContext:p	*syscall.CertContext:p;error:i
+syscall.CertFreeCertificateChain	ctx:*syscall.CertChainContext:p	
+syscall.CertFreeCertificateContext	ctx:*syscall.CertContext:p	error:i
+syscall.CertGetCertificateChain	engine:syscall.Handle:u8;leaf:*syscall.CertContext:p;time:*syscall.Filetime:p;additionalStore:syscall.Handle:u8;para:*syscall.CertChainPara:p;flags:uint32:u4;reserved:uintptr:u8;chainCtx:**syscall.CertChainContext:p	error:i
+syscall.CertOpenStore	storeProvider:uintptr:u8;msgAndCertEncodingType:uint32:u4;cryptProv:uintptr:u8;flags:uint32:u4;para:uintptr:u8	syscall.Handle:u8;error:i
+syscall.CertOpenSystemStore	hprov:syscall.Handle:u8;name:*uint16:p	syscall.Handle:u8;error:i
+syscall.CertVerifyCertificateChainPolicy	policyOID:uintptr:u8;chain:*syscall.CertChainContext:p;para:*syscall.CertChainPolicyPara:p;status:*syscall.CertChainPolicyStatus:p	error:i
+syscall.Chdir	path:string:s	error:i
+syscall.Chmod	path:string:s;mode:uint32:u4	error:i
+syscall.Chown	path:string:s;uid:int:i8;gid:int:i8	error:i
+syscall.Clearenv		
+syscall.Close	fd:syscall.Handle:u8	error:i
+syscall.CloseHandle	handle:syscall.Handle:u8	error:i
+syscall.CloseOnExec	fd:syscall.Handle:u8	
+syscall.Closesocket	s:syscall.Handle:u8	error:i
+syscall.CommandLineToArgv	cmd:*uint16:p;argc:*int32:p	*[8192]*[8192]uint16:p;error:i
+syscall.ComputerName		string:s;error:i
+syscall.Connect	fd:syscall.Handle:u8;sa:syscall.Sockaddr:i	error:i
+syscall.ConnectEx	fd:syscall.Handle:u8;sa:syscall.Sockaddr:i;sendBuf:*byte:p;sendDataLen:uint32:u4;bytesSent:*uint32:p;overlapped:*syscall.Overlapped:p	error:i
+syscall.ConvertSidToStringSid	sid:*syscall.SID:p;stringSid:**uint16:p	error:i
+syscall.ConvertStringSidToSid	stringSid:*uint16:p;sid:**syscall.SID:p	error:i
+syscall.CopySid	destSidLen:uint32:u4;destSid:*syscall.SID:p;srcSid:*syscall.SID:p	error:i
+syscall.CreateDirectory	path:*uint16:p;sa:*syscall.SecurityAttributes:p	error:i
+syscall.CreateFile	name:*uint16:p;access:uint32:u4;mode:uint32:u4;sa:*syscall.SecurityAttributes:p;createmode:uint32:u4;attrs:uint32:u4;templatefile:int32:i4	syscall.Handle:u8;error:i
+syscall.CreateFileMapping	fhandle:syscall.Handle:u8;sa:*syscall.SecurityAttributes:p;prot:uint32:u4;maxSizeHigh:uint32:u4;maxSizeLow:uint32:u4;name:*uint16:p	syscall.Handle:u8;error:i
+syscall.CreateHardLink	filename:*uint16:p;existingfilename:*uint16:p;reserved:uintptr:u8	error:i
+syscall.CreateIoCompletionPort	filehandle:syscall.Handle:u8;cphandle:syscall.Handle:u8;key:uint32:u4;threadcnt:uint32:u4	syscall.Handle:u8;error:i
+syscall.CreatePipe	readhandle:*syscall.Handle:p;writehandle:*syscall.Handle:p;sa:*syscall.SecurityAttributes:p;size:uint32:u4	error:i
+syscall.CreateProcess	appName:*uint16:p;commandLine:*uint16:p;procSecurity:*syscall.SecurityAttributes:p;threadSecurity:*syscall.SecurityAttributes:p;inheritHandles:bool:b;creationFlags:uint32:u4;env:*uint16:p;currentDir:*uint16:p;startupInfo:*syscall.StartupInfo:p;outProcInfo:*syscall.ProcessInformation:p	error:i
+syscall.CreateProcessAsUser	token:syscall.Token:u8;appName:*uint16:p;commandLine:*uint16:p;procSecurity:*syscall.SecurityAttributes:p;threadSecurity:*syscall.SecurityAttributes:p;inheritHandles:bool:b;creationFlags:uint32:u4;env:*uint16:p;currentDir:*uint16:p;startupInfo:*syscall.StartupInfo:p;outProcInfo:*syscall.ProcessInformation:p	error:i
+syscall.CreateSymbolicLink	symlinkfilename:*uint16:p;targetfilename:*uint16:p;flags:uint32:u4	error:i
+syscall.CreateToolhelp32Snapshot	flags:uint32:u4;processId:uint32:u4	syscall.Handle:u8;error:i
+syscall.CryptAcquireContext	provhandle:*syscall.Handle:p;container:*uint16:p;provider:*uint16:p;provtype:uint32:u4;flags:uint32:u4	error:i
+syscall.CryptGenRandom	provhandle:syscall.Handle:u8;buflen:uint32:u4;buf:*byte:p	error:i
+syscall.CryptReleaseContext	provhandle:syscall.Handle:u8;flags:uint32:u4	error:i
+syscall.DeleteFile	path:*uint16:p	error:i
+syscall.DeviceIoControl	handle:syscall.Handle:u8;ioControlCode:uint32:u4;inBuffer:*byte:p;inBufferSize:uint32:u4;outBuffer:*byte:p;outBufferSize:uint32:u4;bytesReturned:*uint32:p;overlapped:*syscall.Overlapped:p	error:i
+syscall.DnsNameCompare	name1:*uint16:p;name2:*uint16:p	bool:b
+syscall.DnsQuery	name:string:s;qtype:uint16:u2;options:uint32:u4;extra:*byte:p;qrs:**syscall.DNSRecord:p;pr:*byte:p	error:i
+syscall.DnsRecordListFree	rl:*syscall.DNSRecord:p;freetype:uint32:u4	
+syscall.DuplicateHandle	hSourceProcessHandle:syscall.Handle:u8;hSourceHandle:syscall.Handle:u8;hTargetProcessHandle:syscall.Handle:u8;lpTargetHandle:*syscall.Handle:p;dwDesiredAccess:uint32:u4;bInheritHandle:bool:b;dwOptions:uint32:u4	error:i
+syscall.Environ		[]string:l
+syscall.Errno.Error	e:syscall.Errno:u8	string:s
+syscall.Errno.Is	e:syscall.Errno:u8;target:error:i	bool:b
+syscall.Errno.Temporary	e:syscall.Errno:u8	bool:b
+syscall.Errno.Timeout	e:syscall.Errno:u8	bool:b
+syscall.EscapeArg	s:string:s	string:s
+syscall.Exec	argv0:string:s;argv:[]string:l;envv:[]string:l	error:i
+syscall.Exit	code:int:i8	
+syscall.ExitProcess	exitcode:uint32:u4	
+syscall.Fchdir	fd:syscall.Handle:u8	error:i
+syscall.Fchmod	fd:syscall.Handle:u8;mode:uint32:u4	error:i
+syscall.Fchown	fd:syscall.Handle:u8;uid:int:i8;gid:int:i8	error:i
+syscall.FindClose	handle:syscall.Handle:u8	error:i
+syscall.FindFirstFile	name:*uint16:p;data:*syscall.Win32finddata:p	syscall.Handle:u8;error:i
+syscall.FindNextFile	handle:syscall.Handle:u8;data:*syscall.Win32finddata:p	error:i
+syscall.FlushFileBuffers	handle:syscall.Handle:u8	error:i
+syscall.FlushViewOfFile	addr:uintptr:u8;length:uintptr:u8	error:i
+syscall.FormatMessage	flags:uint32:u4;msgsrc:uint32:u4;msgid:uint32:u4;langid:uint32:u4;buf:[]uint16:l;args:*byte:p	uint32:u4;error:i
+syscall.FreeAddrInfoW	addrinfo:*syscall.AddrinfoW:p	
+syscall.FreeEnvironmentStrings	envs:*uint16:p	error:i
+syscall.FreeLibrary	handle:syscall.Handle:u8	error:i
+syscall.Fsync	fd:syscall.Handle:u8	error:i
+syscall.Ftruncate	fd:syscall.Handle:u8;length:int64:i8	error:i
+syscall.FullPath	name:string:s	string:s;error:i
+syscall.GetAcceptExSockaddrs	buf:*byte:p;rxdatalen:uint32:u4;laddrlen:uint32:u4;raddrlen:uint32:u4;lrsa:**syscall.RawSockaddrAny:p;lrsalen:*int32:p;rrsa:**syscall.RawSockaddrAny:p;rrsalen:*int32:p	
+syscall.GetAdaptersInfo	ai:*syscall.IpAdapterInfo:p;ol:*uint32:p	error:i
+syscall.GetAddrInfoW	nodename:*uint16:p;servicename:*uint16:p;hints:*syscall.AddrinfoW:p;result:**syscall.AddrinfoW:p	error:i
+syscall.GetCommandLine		*uint16:p
+syscall.GetComputerName	buf:*uint16:p;n:*uint32:p	error:i
+syscall.GetConsoleMode	console:syscall.Handle:u8;mode:*uint32:p	error:i
+syscall.GetCurrentDirectory	buflen:uint32:u4;buf:*uint16:p	uint32:u4;error:i
+syscall.GetCurrentProcess		syscall.Handle:u8;error:i
+syscall.GetEnvironmentStrings		*uint16:p;error:i
+syscall.GetEnvironmentVariable	name:*uint16:p;buffer:*uint16:p;size:uint32:u4	uint32:u4;error:i
+syscall.GetExitCodeProcess	handle:syscall.Handle:u8;exitcode:*uint32:p	error:i
+syscall.GetFileAttributes	name:*uint16:p	uint32:u4;error:i
+syscall.GetFileAttributesEx	name:*uint16:p;level:uint32:u4;info:*byte:p	error:i
+syscall.GetFileInformationByHandle	handle:syscall.Handle:u8;data:*syscall.ByHandleFileInformation:p	error:i
+syscall.GetFileType	filehandle:syscall.Handle:u8	uint32:u4;error:i
+syscall.GetFullPathName	path:*uint16:p;buflen:uint32:u4;buf:*uint16:p;fname:**uint16:p	uint32:u4;error:i
+syscall.GetHostByName	name:string:s	*syscall.Hostent:p;error:i
+syscall.GetIfEntry	pIfRow:*syscall.MibIfRow:p	error:i
+syscall.GetLastError		error:i
+syscall.GetLengthSid	sid:*syscall.SID:p	uint32:u4
+syscall.GetLongPathName	path:*uint16:p;buf:*uint16:p;buflen:uint32:u4	uint32:u4;error:i
+syscall.GetProcAddress	module:syscall.Handle:u8;procname:string:s	uintptr:u8;error:i
+syscall.GetProcessTimes	handle:syscall.Handle:u8;creationTime:*syscall.Filetime:p;exitTime:*syscall.Filetime:p;kernelTime:*syscall.Filetime:p;userTime:*syscall.Filetime:p	error:i
+syscall.GetProtoByName	name:string:s	*syscall.Protoent:p;error:i
+syscall.GetQueuedCompletionStatus	cphandle:syscall.Handle:u8;qty:*uint32:p;key:*uint32:p;overlapped:**syscall.Overlapped:p;timeout:uint32:u4	error:i
+syscall.GetServByName	name:string:s;proto:string:s	*syscall.Servent:p;error:i
+syscall.GetShortPathName	longpath:*uint16:p;shortpath:*uint16:p;buflen:uint32:u4	uint32:u4;error:i
+syscall.GetStartupInfo	startupInfo:*syscall.StartupInfo:p	error:i
+syscall.GetStdHandle	stdhandle:int:i8	syscall.Handle:u8;error:i
+syscall.GetSystemTimeAsFileTime	time:*syscall.Filetime:p	
+syscall.GetTempPath	buflen:uint32:u4;buf:*uint16:p	uint32:u4;error:i
+syscall.GetTimeZoneInformation	tzi:*syscall.Timezoneinformation:p	uint32:u4;error:i
+syscall.GetTokenInformation	t:syscall.Token:u8;infoClass:uint32:u4;info:*byte:p;infoLen:uint32:u4;returnedLen:*uint32:p	error:i
+syscall.GetUserNameEx	nameFormat:uint32:u4;nameBuffre:*uint16:p;nSize:*uint32:p	error:i
+syscall.GetUserProfileDirectory	t:syscall.Token:u8;dir:*uint16:p;dirLen:*uint32:p	error:i
+syscall.GetVersion		uint32:u4;error:i
+syscall.Getegid		int:i8
+syscall.Getenv	key:string:s	string:s;bool:b
+syscall.Geteuid		int:i8
+syscall.Getgid		int:i8
+syscall.Getgroups		[]int:l;error:i
+syscall.Getpagesize		int:i8
+syscall.Getpeername	fd:syscall.Handle:u8	syscall.Sockaddr:i;error:i
+syscall.Getpid		int:i8
+syscall.Getppid		int:i8
+syscall.Getsockname	fd:syscall.Handle:u8	syscall.Sockaddr:i;error:i
+syscall.Getsockopt	s:syscall.Handle:u8;level:int32:i4;optname:int32:i4;optval:*byte:p;optlen:*int32:p	error:i
+syscall.GetsockoptInt	fd:syscall.Handle:u8;level:int:i8;opt:int:i8	int:i8;error:i
+syscall.Gettimeofday	tv:*syscall.Timeval:p	error:i
+syscall.Getuid		int:i8
+syscall.Getwd		string:s;error:i
+syscall.Lchown	path:string:s;uid:int:i8;gid:int:i8	error:i
+syscall.Link	oldpath:string:s;newpath:string:s	error:i
+syscall.Listen	s:syscall.Handle:u8;n:int:i8	error:i
+syscall.LoadCancelIoEx		error:i
+syscall.LoadConnectEx		error:i
+syscall.LoadCreateSymbolicLink		error:i
+syscall.LoadDLL	name:string:s	*syscall.DLL:p;error:i
+syscall.LoadGetAddrInfo		error:i
+syscall.LoadLibrary	libname:string:s	syscall.Handle:u8;error:i
+syscall.LoadSetFileCompletionNotificationModes		error:i
+syscall.LocalFree	hmem:syscall.Handle:u8	syscall.Handle:u8;error:i
+syscall.LookupAccountName	systemName:*uint16:p;accountName:*uint16:p;sid:*syscall.SID:p;sidLen:*uint32:p;refdDomainName:*uint16:p;refdDomainNameLen:*uint32:p;use:*uint32:p	error:i
+syscall.LookupAccountSid	systemName:*uint16:p;sid:*syscall.SID:p;name:*uint16:p;nameLen:*uint32:p;refdDomainName:*uint16:p;refdDomainNameLen:*uint32:p;use:*uint32:p	error:i
+syscall.LookupSID	system:string:s;account:string:s	*syscall.SID:p;string:s;uint32:u4;error:i
+syscall.MapViewOfFile	handle:syscall.Handle:u8;access:uint32:u4;offsetHigh:uint32:u4;offsetLow:uint32:u4;length:uintptr:u8	uintptr:u8;error:i
+syscall.Mkdir	path:string:s;mode:uint32:u4	error:i
+syscall.MoveFile	from:*uint16:p;to:*uint16:p	error:i
+syscall.MustLoadDLL	name:string:s	*syscall.DLL:p
+syscall.NetApiBufferFree	buf:*byte:p	error:i
+syscall.NetGetJoinInformation	server:*uint16:p;name:**uint16:p;bufType:*uint32:p	error:i
+syscall.NetUserGetInfo	serverName:*uint16:p;userName:*uint16:p;level:uint32:u4;buf:**byte:p	error:i
+syscall.NewCallback	fn:any:i	uintptr:u8
+syscall.NewCallbackCDecl	fn:any:i	uintptr:u8
+syscall.NewLazyDLL	name:string:s	*syscall.LazyDLL:p
+syscall.NsecToFiletime	nsec:int64:i8	syscall.Filetime:{u4,u4}
+syscall.NsecToTimespec	nsec:int64:i8	syscall.Timespec:{i8,i8}
+syscall.NsecToTimeval	nsec:int64:i8	syscall.Timeval:{i4,i4}
+syscall.Ntohs	netshort:uint16:u2	uint16:u2
+syscall.Open	name:string:s;flag:int:i8;perm:uint32:u4	syscall.Handle:u8;error:i
+syscall.OpenCurrentProcessToken		syscall.Token:u8;error:i
+syscall.OpenProcess	da:uint32:u4;inheritHandle:bool:b;pid:uint32:u4	syscall.Handle:u8;error:i
+syscall.OpenProcessToken	h:syscall.Handle:u8;access:uint32:u4;token:*syscall.Token:p	error:i
+syscall.Pipe	p:[]syscall.Handle:l	error:i
+syscall.PostQueuedCompletionStatus	cphandle:syscall.Handle:u8;qty:uint32:u4;key:uint32:u4;overlapped:*syscall.Overlapped:p	error:i
+syscall.Process32First	snapshot:syscall.Handle:u8;procEntry:*syscall.ProcessEntry32:p	error:i
+syscall.Process32Next	snapshot:syscall.Handle:u8;procEntry:*syscall.ProcessEntry32:p	error:i
+syscall.Read	fd:syscall.Handle:u8;p:[]byte:l	int:i8;error:i
+syscall.ReadConsole	console:syscall.Handle:u8;buf:*uint16:p;toread:uint32:u4;read:*uint32:p;inputControl:*byte:p	error:i
+syscall.ReadDirectoryChanges	handle:syscall.Handle:u8;buf:*byte:p;buflen:uint32:u4;watchSubTree:bool:b;mask:uint32:u4;retlen:*uint32:p;overlapped:*syscall.Overlapped:p;completionRoutine:uintptr:u8	error:i
+syscall.ReadFile	fd:syscall.Handle:u8;p:[]byte:l;done:*uint32:p;overlapped:*syscall.Overlapped:p	error:i
+syscall.Readlink	path:string:s;buf:[]byte:l	int:i8;error:i
+syscall.Recvfrom	fd:syscall.Handle:u8;p:[]byte:l;flags:int:i8	int:i8;syscall.Sockaddr:i;error:i
+syscall.RegCloseKey	key:syscall.Handle:u8	error:i
+syscall.RegEnumKeyEx	key:syscall.Handle:u8;index:uint32:u4;name:*uint16:p;nameLen:*uint32:p;reserved:*uint32:p;class:*uint16:p;classLen:*uint32:p;lastWriteTime:*syscall.Filetime:p	error:i
+syscall.RegOpenKeyEx	key:syscall.Handle:u8;subkey:*uint16:p;options:uint32:u4;desiredAccess:uint32:u4;result:*syscall.Handle:p	error:i
+syscall.RegQueryInfoKey	key:syscall.Handle:u8;class:*uint16:p;classLen:*uint32:p;reserved:*uint32:p;subkeysLen:*uint32:p;maxSubkeyLen:*uint32:p;maxClassLen:*uint32:p;valuesLen:*uint32:p;maxValueNameLen:*uint32:p;maxValueLen:*uint32:p;saLen:*uint32:p;lastWriteTime:*syscall.Filetime:p	error:i
+syscall.RegQueryValueEx	key:syscall.Handle:u8;name:*uint16:p;reserved:*uint32:p;valtype:*uint32:p;buf:*byte:p;buflen:*uint32:p	error:i
+syscall.RemoveDirectory	path:*uint16:p	error:i
+syscall.Rename	oldpath:string:s;newpath:string:s	error:i
+syscall.Rmdir	path:string:s	error:i
+syscall.Seek	fd:syscall.Handle:u8;offset:int64:i8;whence:int:i8	int64:i8;error:i
+syscall.Sendto	fd:syscall.Handle:u8;p:[]byte:l;flags:int:i8;to:syscall.Sockaddr:i	error:i
+syscall.SetCurrentDirectory	path:*uint16:p	error:i
+syscall.SetEndOfFile	handle:syscall.Handle:u8	error:i
+syscall.SetEnvironmentVariable	name:*uint16:p;value:*uint16:p	error:i
+syscall.SetFileAttributes	name:*uint16:p;attrs:uint32:u4	error:i
+syscall.SetFileCompletionNotificationModes	handle:syscall.Handle:u8;flags:uint8:u1	error:i
+syscall.SetFilePointer	handle:syscall.Handle:u8;lowoffset:int32:i4;highoffsetptr:*int32:p;whence:uint32:u4	uint32:u4;error:i
+syscall.SetFileTime	handle:syscall.Handle:u8;ctime:*syscall.Filetime:p;atime:*syscall.Filetime:p;wtime:*syscall.Filetime:p	error:i
+syscall.SetHandleInformation	handle:syscall.Handle:u8;mask:uint32:u4;flags:uint32:u4	error:i
+syscall.SetNonblock	fd:syscall.Handle:u8;nonblocking:bool:b	error:i
+syscall.Setenv	key:string:s;value:string:s	error:i
+syscall.Setsockopt	s:syscall.Handle:u8;level:int32:i4;optname:int32:i4;optval:*byte:p;optlen:int32:i4	error:i
+syscall.SetsockoptIPMreq	fd:syscall.Handle:u8;level:int:i8;opt:int:i8;mreq:*syscall.IPMreq:p	error:i
+syscall.SetsockoptIPv6Mreq	fd:syscall.Handle:u8;level:int:i8;opt:int:i8;mreq:*syscall.IPv6Mreq:p	error:i
+syscall.SetsockoptInt	fd:syscall.Handle:u8;level:int:i8;opt:int:i8;value:int:i8	error:i
+syscall.SetsockoptLinger	fd:syscall.Handle:u8;level:int:i8;opt:int:i8;l:*syscall.Linger:p	error:i
+syscall.SetsockoptTimeval	fd:syscall.Handle:u8;level:int:i8;opt:int:i8;tv:*syscall.Timeval:p	error:i
+syscall.Shutdown	fd:syscall.Handle:u8;how:int:i8	error:i
+syscall.Signal.Signal	s:syscall.Signal:i8	
+syscall.Signal.String	s:syscall.Signal:i8	string:s
+syscall.Socket	domain:int:i8;typ:int:i8;proto:int:i8	syscall.Handle:u8;error:i
+syscall.StartProcess	argv0:string:s;argv:[]string:l;attr:*syscall.ProcAttr:p	int:i8;uintptr:u8;error:i
+syscall.StringBytePtr	s:string:s	*byte:p
+syscall.StringByteSlice	s:string:s	[]byte:l
+syscall.StringToSid	s:string:s	*syscall.SID:p;error:i
+syscall.StringToUTF16	s:string:s	[]uint16:l
+syscall.StringToUTF16Ptr	s:string:s	*uint16:p
+syscall.Symlink	path:string:s;link:string:s	error:i
+syscall.Syscall	trap:uintptr:u8;nargs:uintptr:u8;a1:uintptr:u8;a2:uintptr:u8;a3:uintptr:u8	uintptr:u8;uintptr:u8;syscall.Errno:u8
+syscall.Syscall12	trap:uintptr:u8;nargs:uintptr:u8;a1:uintptr:u8;a2:uintptr:u8;a3:uintptr:u8;a4:uintptr:u8;a5:uintptr:u8;a6:uintptr:u8;a7:uintptr:u8;a8:uintptr:u8;a9:uintptr:u8;a10:uintptr:u8;a11:uintptr:u8;a12:uintptr:u8	uintptr:u8;uintptr:u8;syscall.Errno:u8
+syscall.Syscall15	trap:uintptr:u8;nargs:uintptr:u8;a1:uintptr:u8;a2:uintptr:u8;a3:uintptr:u8;a4:uintptr:u8;a5:uintptr:u8;a6:uintptr:u8;a7:uintptr:u8;a8:uintptr:u8;a9:uintptr:u8;a10:uintptr:u8;a11:uintptr:u8;a12:uintptr:u8;a13:uintptr:u8;a14:uintptr:u8;a15:uintptr:u8	uintptr:u8;uintptr:u8;syscall.Errno:u8
+syscall.Syscall18	trap:uintptr:u8;nargs:uintptr:u8;a1:uintptr:u8;a2:uintptr:u8;a3:uintptr:u8;a4:uintptr:u8;a5:uintptr:u8;a6:uintptr:u8;a7:uintptr:u8;a8:uintptr:u8;a9:uintptr:u8;a10:uintptr:u8;a11:uintptr:u8;a12:uintptr:u8;a13:uintptr:u8;a14:uintptr:u8;a15:uintptr:u8;a16:uintptr:u8;a17:uintptr:u8;a18:uintptr:u8	uintptr:u8;uintptr:u8;syscall.Errno:u8
+syscall.Syscall6	trap:uintptr:u8;nargs:uintptr:u8;a1:uintptr:u8;a2:uintptr:u8;a3:uintptr:u8;a4:uintptr:u8;a5:uintptr:u8;a6:uintptr:u8	uintptr:u8;uintptr:u8;syscall.Errno:u8
+syscall.Syscall9	trap:uintptr:u8;nargs:uintptr:u8;a1:uintptr:u8;a2:uintptr:u8;a3:uintptr:u8;a4:uintptr:u8;a5:uintptr:u8;a6:uintptr:u8;a7:uintptr:u8;a8:uintptr:u8;a9:uintptr:u8	uintptr:u8;uintptr:u8;syscall.Errno:u8
+syscall.SyscallN	p:uintptr:u8;args:...uintptr:l	uintptr:u8;uintptr:u8;syscall.Errno:u8
+syscall.TerminateProcess	handle:syscall.Handle:u8;exitcode:uint32:u4	error:i
+syscall.TimespecToNsec	ts:syscall.Timespec:{i8,i8}	int64:i8
+syscall.Token.Close	t:syscall.Token:u8	error:i
+syscall.Token.GetTokenPrimaryGroup	t:syscall.Token:u8	*syscall.Tokenprimarygroup:p;error:i
+syscall.Token.GetTokenUser	t:syscall.Token:u8	*syscall.Tokenuser:p;error:i
+syscall.Token.GetUserProfileDirectory	t:syscall.Token:u8	string:s;error:i
+syscall.TranslateAccountName	username:string:s;from:uint32:u4;to:uint32:u4;initSize:int:i8	string:s;error:i
+syscall.TranslateName	accName:*uint16:p;accNameFormat:uint32:u4;desiredNameFormat:uint32:u4;translatedName:*uint16:p;nSize:*uint32:p	error:i
+syscall.TransmitFile	s:syscall.Handle:u8;handle:syscall.Handle:u8;bytesToWrite:uint32:u4;bytsPerSend:uint32:u4;overlapped:*syscall.Overlapped:p;transmitFileBuf:*syscall.TransmitFileBuffers:p;flags:uint32:u4	error:i
+syscall.UTF16FromString	s:string:s	[]uint16:l;error:i
+syscall.UTF16PtrFromString	s:string:s	*uint16:p;error:i
+syscall.UTF16ToString	s:[]uint16:l	string:s
+syscall.Unlink	path:string:s	error:i
+syscall.UnmapViewOfFile	addr:uintptr:u8	error:i
+syscall.Unsetenv	key:string:s	error:i
+syscall.Utimes	path:string:s;tv:[]syscall.Timeval:l	error:i
+syscall.UtimesNano	path:string:s;ts:[]syscall.Timespec:l	error:i
+syscall.VirtualLock	addr:uintptr:u8;length:uintptr:u8	error:i
+syscall.VirtualUnlock	addr:uintptr:u8;length:uintptr:u8	error:i
+syscall.WSACleanup		error:i
+syscall.WSAEnumProtocols	protocols:*int32:p;protocolBuffer:*syscall.WSAProtocolInfo:p;bufferLength:*uint32:p	int32:i4;error:i
+syscall.WSAIoctl	s:syscall.Handle:u8;iocc:uint32:u4;inbuf:*byte:p;cbif:uint32:u4;outbuf:*byte:p;cbob:uint32:u4;cbbr:*uint32:p;overlapped:*syscall.Overlapped:p;completionRoutine:uintptr:u8	error:i
+syscall.WSARecv	s:syscall.Handle:u8;bufs:*syscall.WSABuf:p;bufcnt:uint32:u4;recvd:*uint32:p;flags:*uint32:p;overlapped:*syscall.Overlapped:p;croutine:*byte:p	error:i
+syscall.WSARecvFrom	s:syscall.Handle:u8;bufs:*syscall.WSABuf:p;bufcnt:uint32:u4;recvd:*uint32:p;flags:*uint32:p;from:*syscall.RawSockaddrAny:p;fromlen:*int32:p;overlapped:*syscall.Overlapped:p;croutine:*byte:p	error:i
+syscall.WSASend	s:syscall.Handle:u8;bufs:*syscall.WSABuf:p;bufcnt:uint32:u4;sent:*uint32:p;flags:uint32:u4;overlapped:*syscall.Overlapped:p;croutine:*byte:p	error:i
+syscall.WSASendTo	s:syscall.Handle:u8;bufs:*syscall.WSABuf:p;bufcnt:uint32:u4;sent:*uint32:p;flags:uint32:u4;to:*syscall.RawSockaddrAny:p;tolen:int32:i4;overlapped:*syscall.Overlapped:p;croutine:*byte:p	error:i
+syscall.WSASendto	s:syscall.Handle:u8;bufs:*syscall.WSABuf:p;bufcnt:uint32:u4;sent:*uint32:p;flags:uint32:u4;to:syscall.Sockaddr:i;overlapped:*syscall.Overlapped:p;croutine:*byte:p	error:i
+syscall.WSAStartup	verreq:uint32:u4;data:*syscall.WSAData:p	error:i
+syscall.WaitForSingleObject	handle:syscall.Handle:u8;waitMilliseconds:uint32:u4	uint32:u4;error:i
+syscall.WaitStatus.Continued	w:syscall.WaitStatus:{u4}	bool:b
+syscall.WaitStatus.CoreDump	w:syscall.WaitStatus:{u4}	bool:b
+syscall.WaitStatus.ExitStatus	w:syscall.WaitStatus:{u4}	int:i8
+syscall.WaitStatus.Exited	w:syscall.WaitStatus:{u4}	bool:b
+syscall.WaitStatus.Signal	w:syscall.WaitStatus:{u4}	syscall.Signal:i8
+syscall.WaitStatus.Signaled	w:syscall.WaitStatus:{u4}	bool:b
+syscall.WaitStatus.StopSignal	w:syscall.WaitStatus:{u4}	syscall.Signal:i8
+syscall.WaitStatus.Stopped	w:syscall.WaitStatus:{u4}	bool:b
+syscall.WaitStatus.TrapCause	w:syscall.WaitStatus:{u4}	int:i8
+syscall.Write	fd:syscall.Handle:u8;p:[]byte:l	int:i8;error:i
+syscall.WriteConsole	console:syscall.Handle:u8;buf:*uint16:p;towrite:uint32:u4;written:*uint32:p;reserved:*byte:p	error:i
+syscall.WriteFile	fd:syscall.Handle:u8;p:[]byte:l;done:*uint32:p;overlapped:*syscall.Overlapped:p	error:i
+time.(*Location).String	l:*time.Location:p	string:s
+time.(*ParseError).Error	e:*time.ParseError:p	string:s
+time.(*Ticker).Reset	t:*time.Ticker:p;d:time.Duration:i8	
+time.(*Ticker).Stop	t:*time.Ticker:p	
+time.(*Time).GobDecode	t:*time.Time:p;data:[]byte:l	error:i
+time.(*Time).UnmarshalBinary	t:*time.Time:p;data:[]byte:l	error:i
+time.(*Time).UnmarshalJSON	t:*time.Time:p;data:[]byte:l	error:i
+time.(*Time).UnmarshalText	t:*time.Time:p;data:[]byte:l	error:i
+time.(*Timer).Reset	t:*time.Timer:p;d:time.Duration:i8	bool:b
+time.(*Timer).Stop	t:*time.Timer:p	bool:b
+time.After	d:time.Duration:i8	<-chan time.Time:p
+time.AfterFunc	d:time.Duration:i8;f:func():p	*time.Timer:p
+time.Date	year:int:i8;month:time.Month:i8;day:int:i8;hour:int:i8;min:int:i8;sec:int:i8;nsec:int:i8;loc:*time.Location:p	time.Time:{u8,i8,p}
+time.Duration.Abs	d:time.Duration:i8	time.Duration:i8
+time.Duration.Hours	d:time.Duration:i8	float64:f8
+time.Duration.Microseconds	d:time.Duration:i8	int64:i8
+time.Duration.Milliseconds	d:time.Duration:i8	int64:i8
+time.Duration.Minutes	d:time.Duration:i8	float64:f8
+time.Duration.Nanoseconds	d:time.Duration:i8	int64:i8
+time.Duration.Round	d:time.Duration:i8;m:time.Duration:i8	time.Duration:i8
+time.Duration.Seconds	d:time.Duration:i8	float64:f8
+time.Duration.String	d:time.Duration:i8	string:s
+time.Duration.Truncate	d:time.Duration:i8;m:time.Duration:i8	time.Duration:i8
+time.FixedZone	name:string:s;offset:int:i8	*time.Location:p
+time.LoadLocation	name:string:s	*time.Location:p;error:i
+time.LoadLocationFromTZData	name:string:s;data:[]byte:l	*time.Location:p;error:i
+time.Month.String	m:time.Month:i8	string:s
+time.NewTicker	d:time.Duration:i8	*time.Ticker:p
+time.NewTimer	d:time.Duration:i8	*time.Timer:p
+time.Now		time.Time:{u8,i8,p}
+time.Parse	layout:string:s;value:string:s	time.Time:{u8,i8,p};error:i
+time.ParseDuration	s:string:s	time.Duration:i8;error:i
+time.ParseInLocation	layout:string:s;value:string:s;loc:*time.Location:p	time.Time:{u8,i8,p};error:i
+time.Since	t:time.Time:{u8,i8,p}	time.Duration:i8
+time.Sleep	d:time.Duration:i8	
+time.Tick	d:time.Duration:i8	<-chan time.Time:p
+time.Time.Add	t:time.Time:{u8,i8,p};d:time.Duration:i8	time.Time:{u8,i8,p}
+time.Time.AddDate	t:time.Time:{u8,i8,p};years:int:i8;months:int:i8;days:int:i8	time.Time:{u8,i8,p}
+time.Time.After	t:time.Time:{u8,i8,p};u:time.Time:{u8,i8,p}	bool:b
+time.Time.AppendBinary	t:time.Time:{u8,i8,p};b:[]byte:l	[]byte:l;error:i
+time.Time.AppendFormat	t:time.Time:{u8,i8,p};b:[]byte:l;layout:string:s	[]byte:l
+time.Time.AppendText	t:time.Time:{u8,i8,p};b:[]byte:l	[]byte:l;error:i
+time.Time.Before	t:time.Time:{u8,i8,p};u:time.Time:{u8,i8,p}	bool:b
+time.Time.Clock	t:time.Time:{u8,i8,p}	int:i8;int:i8;int:i8
+time.Time.Compare	t:time.Time:{u8,i8,p};u:time.Time:{u8,i8,p}	int:i8
+time.Time.Date	t:time.Time:{u8,i8,p}	int:i8;time.Month:i8;int:i8
+time.Time.Day	t:time.Time:{u8,i8,p}	int:i8
+time.Time.Equal	t:time.Time:{u8,i8,p};u:time.Time:{u8,i8,p}	bool:b
+time.Time.Format	t:time.Time:{u8,i8,p};layout:string:s	string:s
+time.Time.GoString	t:time.Time:{u8,i8,p}	string:s
+time.Time.GobEncode	t:time.Time:{u8,i8,p}	[]byte:l;error:i
+time.Time.Hour	t:time.Time:{u8,i8,p}	int:i8
+time.Time.ISOWeek	t:time.Time:{u8,i8,p}	int:i8;int:i8
+time.Time.In	t:time.Time:{u8,i8,p};loc:*time.Location:p	time.Time:{u8,i8,p}
+time.Time.IsDST	t:time.Time:{u8,i8,p}	bool:b
+time.Time.IsZero	t:time.Time:{u8,i8,p}	bool:b
+time.Time.Local	t:time.Time:{u8,i8,p}	time.Time:{u8,i8,p}
+time.Time.Location	t:time.Time:{u8,i8,p}	*time.Location:p
+time.Time.MarshalBinary	t:time.Time:{u8,i8,p}	[]byte:l;error:i
+time.Time.MarshalJSON	t:time.Time:{u8,i8,p}	[]byte:l;error:i
+time.Time.MarshalText	t:time.Time:{u8,i8,p}	[]byte:l;error:i
+time.Time.Minute	t:time.Time:{u8,i8,p}	int:i8
+time.Time.Month	t:time.Time:{u8,i8,p}	time.Month:i8
+time.Time.Nanosecond	t:time.Time:{u8,i8,p}	int:i8
+time.Time.Round	t:time.Time:{u8,i8,p};d:time.Duration:i8	time.Time:{u8,i8,p}
+time.Time.Second	t:time.Time:{u8,i8,p}	int:i8
+time.Time.String	t:time.Time:{u8,i8,p}	string:s
+time.Time.Sub	t:time.Time:{u8,i8,p};u:time.Time:{u8,i8,p}	time.Duration:i8
+time.Time.Truncate	t:time.Time:{u8,i8,p};d:time.Duration:i8	time.Time:{u8,i8,p}
+time.Time.UTC	t:time.Time:{u8,i8,p}	time.Time:{u8,i8,p}
+time.Time.Unix	t:time.Time:{u8,i8,p}	int64:i8
+time.Time.UnixMicro	t:time.Time:{u8,i8,p}	int64:i8
+time.Time.UnixMilli	t:time.Time:{u8,i8,p}	int64:i8
+time.Time.UnixNano	t:time.Time:{u8,i8,p}	int64:i8
+time.Time.Weekday	t:time.Time:{u8,i8,p}	time.Weekday:i8
+time.Time.Year	t:time.Time:{u8,i8,p}	int:i8
+time.Time.YearDay	t:time.Time:{u8,i8,p}	int:i8
+time.Time.Zone	t:time.Time:{u8,i8,p}	string:s;int:i8
+time.Time.ZoneBounds	t:time.Time:{u8,i8,p}	time.Time:{u8,i8,p};time.Time:{u8,i8,p}
+time.Unix	sec:int64:i8;nsec:int64:i8	time.Time:{u8,i8,p}
+time.UnixMicro	usec:int64:i8	time.Time:{u8,i8,p}
+time.UnixMilli	msec:int64:i8	time.Time:{u8,i8,p}
+time.Until	t:time.Time:{u8,i8,p}	time.Duration:i8
+time.Weekday.String	d:time.Weekday:i8	string:s
+unicode.In	r:rune:i4;ranges:...*unicode.RangeTable:l	bool:b
+unicode.Is	rangeTab:*unicode.RangeTable:p;r:rune:i4	bool:b
+unicode.IsControl	r:rune:i4	bool:b
+unicode.IsDigit	r:rune:i4	bool:b
+unicode.IsGraphic	r:rune:i4	bool:b
+unicode.IsLetter	r:rune:i4	bool:b
+unicode.IsLower	r:rune:i4	bool:b
+unicode.IsMark	r:rune:i4	bool:b
+unicode.IsNumber	r:rune:i4	bool:b
+unicode.IsOneOf	ranges:[]*unicode.RangeTable:l;r:rune:i4	bool:b
+unicode.IsPrint	r:rune:i4	bool:b
+unicode.IsPunct	r:rune:i4	bool:b
+unicode.IsSpace	r:rune:i4	bool:b
+unicode.IsSymbol	r:rune:i4	bool:b
+unicode.IsTitle	r:rune:i4	bool:b
+unicode.IsUpper	r:rune:i4	bool:b
+unicode.SimpleFold	r:rune:i4	rune:i4
+unicode.SpecialCase.ToLower	special:unicode.SpecialCase:l;r:rune:i4	rune:i4
+unicode.SpecialCase.ToTitle	special:unicode.SpecialCase:l;r:rune:i4	rune:i4
+unicode.SpecialCase.ToUpper	special:unicode.SpecialCase:l;r:rune:i4	rune:i4
+unicode.To	_case:int:i8;r:rune:i4	rune:i4
+unicode.ToLower	r:rune:i4	rune:i4
+unicode.ToTitle	r:rune:i4	rune:i4
+unicode.ToUpper	r:rune:i4	rune:i4
+unicode/utf16.AppendRune	a:[]uint16:l;r:rune:i4	[]uint16:l
+unicode/utf16.Decode	s:[]uint16:l	[]rune:l
+unicode/utf16.DecodeRune	r1:rune:i4;r2:rune:i4	rune:i4
+unicode/utf16.Encode	s:[]rune:l	[]uint16:l
+unicode/utf16.EncodeRune	r:rune:i4	rune:i4;rune:i4
+unicode/utf16.IsSurrogate	r:rune:i4	bool:b
+unicode/utf16.RuneLen	r:rune:i4	int:i8
+unicode/utf8.AppendRune	p:[]byte:l;r:rune:i4	[]byte:l
+unicode/utf8.DecodeLastRune	p:[]byte:l	rune:i4;int:i8
+unicode/utf8.DecodeLastRuneInString	s:string:s	rune:i4;int:i8
+unicode/utf8.DecodeRune	p:[]byte:l	rune:i4;int:i8
+unicode/utf8.DecodeRuneInString	s:string:s	rune:i4;int:i8
+unicode/utf8.EncodeRune	p:[]byte:l;r:rune:i4	int:i8
+unicode/utf8.FullRune	p:[]byte:l	bool:b
+unicode/utf8.FullRuneInString	s:string:s	bool:b
+unicode/utf8.RuneCount	p:[]byte:l	int:i8
+unicode/utf8.RuneCountInString	s:string:s	int:i8
+unicode/utf8.RuneLen	r:rune:i4	int:i8
+unicode/utf8.RuneStart	b:byte:u1	bool:b
+unicode/utf8.Valid	p:[]byte:l	bool:b
+unicode/utf8.ValidRune	r:rune:i4	bool:b
+unicode/utf8.ValidString	s:string:s	bool:b

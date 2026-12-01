@@ -524,12 +524,12 @@ impl<'a> Builder<'a> {
 }
 
 /// The engine wants the highest-addressed piece first.
-fn join(regs: &[String]) -> String {
+pub(crate) fn join(regs: &[String]) -> String {
     regs.iter().rev().cloned().collect::<Vec<_>>().join(",")
 }
 
 /// The `size`-byte part of the `k`th integer argument register.
-fn int_reg(k: usize, size: u8) -> Option<String> {
+pub(crate) fn int_reg(k: usize, size: u8) -> Option<String> {
     const NAMES: [[&str; 4]; 9] = [
         ["RAX", "EAX", "AX", "AL"],
         ["RBX", "EBX", "BX", "BL"],
@@ -552,7 +552,7 @@ fn int_reg(k: usize, size: u8) -> Option<String> {
     .to_string())
 }
 
-fn is_ident(s: &str) -> bool {
+pub(crate) fn is_ident(s: &str) -> bool {
     !s.is_empty() && s != "_" && s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') && s.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
 

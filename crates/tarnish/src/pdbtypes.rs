@@ -129,13 +129,25 @@ pub fn load(path: &Path, base: u64) -> Result<TypeDb> {
     while let Some(module) = modules.next()? {
         let Some(mi) = pdb.module_info(&module)? else { continue };
         let mut syms = mi.symbols()?;
+        // A module built with line tables only (Rust's standard library, as
+        // shipped) gives every function the placeholder type `void ()` and
+        // no variables. Locking that would hide the real arguments at every
+        // call (`_print(args)` showing as `_print()`), so a module without a
+        // single variable record contributes no `void ()` signatures.
+        let mut module_procs = vec![];
+        let mut has_vars = false;
         while let Some(sym) = syms.next()? {
             match sym.parse() {
                 Ok(pdb::SymbolData::Procedure(p)) => {
                     if let Some(rva) = p.offset.to_rva(&map) {
-                        procs.push((base + rva.0 as u64, p.type_index));
+                        module_procs.push((base + rva.0 as u64, p.type_index));
                     }
                 }
+                Ok(
+                    pdb::SymbolData::Local(_)
+                    | pdb::SymbolData::RegisterRelative(_)
+                    | pdb::SymbolData::RegisterVariable(_),
+                ) => has_vars = true,
                 Ok(pdb::SymbolData::Constant(c)) => {
                     constants.insert(c.name.to_string().into_owned(), variant_u64(c.value));
                 }
@@ -150,6 +162,7 @@ pub fn load(path: &Path, base: u64) -> Result<TypeDb> {
                 _ => {}
             }
         }
+        procs.extend(module_procs.into_iter().map(|(a, t)| (a, t, has_vars)));
     }
     // Enum discriminants (`enum2$<T>::Variant1::DISCR_EXACT` and friends) are
     // S_CONSTANT records, usually in the global stream.
@@ -181,8 +194,8 @@ pub fn load(path: &Path, base: u64) -> Result<TypeDb> {
     }
     r.db.vtables.sort_by_key(|v| v.1);
     r.db.vtables.dedup_by_key(|v| v.1);
-    for (addr, ti) in procs {
-        if let Some(sig) = r.signature(ti) {
+    for (addr, ti, typed) in procs {
+        if let Some(sig) = r.signature(ti).filter(|s| typed || !s.params.is_empty() || !matches!(s.ret, Ty::Void)) {
             r.db.signatures.insert(addr, sig);
         }
     }

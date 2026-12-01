@@ -167,6 +167,50 @@ pub fn results(img: &Image) -> BTreeMap<u64, Vec<Arg>> {
     out
 }
 
+/// Interface method calls in a function: `call [reg + 0x18 + 8*k]`, or a
+/// load of that slot into a register and `call reg`. An itab is the interface
+/// type, the concrete type, a 32-bit hash and padding, then `Fun[k]` from
+/// byte 0x18. Returns (call address, k).
+pub fn itab_calls(img: &Image, f: &crate::loader::Function) -> Vec<(u64, usize)> {
+    let Some(bytes) = function_bytes(img, f) else { return vec![] };
+    let insns = decode_all(img.bits, bytes, f.addr);
+    let slot = |i: &iced_x86::Instruction, op: u32| -> Option<usize> {
+        if i.op_kind(op) != OpKind::Memory || matches!(i.memory_base(), Register::RSP | Register::RIP | Register::None) || i.memory_index() != Register::None {
+            return None;
+        }
+        let d = i.memory_displacement64();
+        ((0x18..0x18 + 8 * 256).contains(&d) && (d - 0x18).is_multiple_of(8)).then(|| ((d - 0x18) / 8) as usize)
+    };
+    let mut out = vec![];
+    for (n, i) in insns.iter().enumerate() {
+        if i.flow_control() != FlowControl::IndirectCall {
+            continue;
+        }
+        if let Some(k) = slot(i, 0) {
+            out.push((i.ip(), k));
+            continue;
+        }
+        if i.op0_kind() != OpKind::Register {
+            continue;
+        }
+        let r = i.op0_register().full_register();
+        // The load of the target, a few instructions back.
+        for prev in insns[n.saturating_sub(4)..n].iter().rev() {
+            let writes_r = prev.op_count() > 0 && prev.op0_kind() == OpKind::Register && prev.op0_register().full_register() == r;
+            if !writes_r {
+                continue;
+            }
+            if prev.mnemonic() == iced_x86::Mnemonic::Mov {
+                if let Some(k) = slot(prev, 1) {
+                    out.push((i.ip(), k));
+                }
+            }
+            break;
+        }
+    }
+    out
+}
+
 fn type_of(a: Arg) -> &'static str {
     match a {
         Arg::Int(_) => "undef8",
@@ -180,11 +224,21 @@ pub fn is_closure(name: &str) -> bool {
     name.rsplit('.').next().is_some_and(|last| last.strip_prefix("func").is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())))
 }
 
-/// `<sig>` XML locking these argument registers, and the results when known.
+/// Functions the runtime calls that return nothing: `main.main` and package
+/// initialisers. Without saying so, one ending in a tail call seems to return
+/// whatever that call did.
+pub fn returns_nothing(name: &str) -> bool {
+    name == "main.main" || name.ends_with(".init") || name.rsplit_once(".init.").is_some_and(|(_, n)| n.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// `<sig>` XML locking these argument registers, and the results when known
+/// (`Some(&[])`: none).
 pub fn signature(args: &[Arg], results: Option<&[Arg]>, closure: bool) -> String {
     let mut x = String::from("<sig>");
-    if let Some(res) = results.filter(|r| !r.is_empty()) {
-        x += &ret_xml(res);
+    match results {
+        Some([]) => x += r#"<ret><typeref name="void"/></ret>"#,
+        Some(res) => x += &ret_xml(res),
+        None => {}
     }
     if closure {
         x += r#"<param name="closure" regs="RDX"><type name="" metatype="ptr" size="8"><typeref name="undef8"/></type></param>"#;

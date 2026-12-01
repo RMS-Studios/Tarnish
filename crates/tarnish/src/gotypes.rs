@@ -19,12 +19,15 @@ use crate::loader::Image;
 pub struct GoTypes {
     types: u64,
     etypes: u64,
-    /// Interface name -> method names in itab order (built on first use).
-    methods: std::sync::OnceLock<std::collections::HashMap<String, Vec<String>>>,
+    /// Interface name -> its descriptor and method names in itab order
+    /// (built on first use).
+    methods: std::sync::OnceLock<std::collections::HashMap<String, (u64, Vec<String>)>>,
 }
 
 const KIND_MASK: u8 = 0x1f;
 const KIND_INTERFACE: u8 = 20;
+const KIND_FUNC: u8 = 19;
+const TFLAG_UNCOMMON: u8 = 1 << 0;
 const TFLAG_EXTRA_STAR: u8 = 1 << 1;
 
 impl GoTypes {
@@ -150,7 +153,7 @@ impl GoTypes {
                 if img.read_bytes(a + 23, 1).is_some_and(|k| k[0] & KIND_MASK == KIND_INTERFACE) {
                     if let (Some(n), Some(ms)) = (self.type_name(img, a).filter(|n| plausible(n)), self.imethods(img, a)) {
                         if !ms.is_empty() {
-                            map.entry(n).or_insert(ms);
+                            map.entry(n).or_insert((a, ms));
                         }
                     }
                 }
@@ -158,7 +161,135 @@ impl GoTypes {
             }
             map
         });
-        map.get(name).map(Vec::as_slice)
+        map.get(name).map(|(_, ms)| ms.as_slice())
+    }
+
+    /// The signature of method `slot` of a named interface, from its
+    /// function type descriptor: the receiver (the interface's data word),
+    /// then the method's own parameters and results.
+    pub fn interface_method(&self, img: &Image, name: &str, slot: usize) -> Option<crate::gostd::Sig> {
+        self.interface_methods(img, name)?;
+        let &(iface, _) = self.methods.get()?.get(name)?;
+        let (ptr, len) = (img.read_u64(iface + 56)?, img.read_u64(iface + 64)?);
+        if slot as u64 >= len {
+            return None;
+        }
+        let b = img.read_bytes(ptr + slot as u64 * 8 + 4, 4)?;
+        let off = i32::from_le_bytes(b.try_into().ok()?);
+        if off <= 0 {
+            return None;
+        }
+        let (ins, outs) = self.func_type(img, self.types + off as u64)?;
+        let value = |k: usize, t: u64, named: bool| -> Option<crate::gostd::Value> {
+            let layout = self.layout(img, t, 0)?;
+            // Structs stay anonymous: a named one may already be defined from DWARF.
+            let ty = if matches!(layout, crate::gostd::Layout::Struct(_)) { String::new() } else { self.type_name(img, t)? };
+            Some(crate::gostd::Value { name: if named { format!("p{}", k + 1) } else { String::new() }, ty, layout })
+        };
+        let recv = crate::gostd::Value {
+            name: "recv".into(),
+            ty: String::new(),
+            layout: crate::gostd::Layout::Int(8, crate::gostd::IntKind::Pointer),
+        };
+        let mut params = vec![recv];
+        for (k, &t) in ins.iter().enumerate() {
+            params.push(value(k, t, true)?);
+        }
+        let results = outs.iter().enumerate().map(|(k, &t)| value(k, t, false)).collect::<Option<Vec<_>>>()?;
+        Some(crate::gostd::Sig { params, results })
+    }
+
+    /// A function type's parameter and result type descriptors.
+    /// `internal/abi.FuncType` is the type header, `InCount` and `OutCount`
+    /// (16 bits each, the top bit of OutCount marking `...`), padding to 56
+    /// bytes, an `UncommonType` (16 bytes) when the type has one, then
+    /// pointers to the parameter types and then the result types.
+    fn func_type(&self, img: &Image, ft: u64) -> Option<(Vec<u64>, Vec<u64>)> {
+        if !self.in_types(ft) || img.read_bytes(ft + 23, 1)?[0] & KIND_MASK != KIND_FUNC {
+            return None;
+        }
+        let b = img.read_bytes(ft + 20, 32)?;
+        let tflag = b[0];
+        let inc = u16::from_le_bytes([b[28], b[29]]) as u64;
+        let outc = (u16::from_le_bytes([b[30], b[31]]) & 0x7fff) as u64;
+        if inc + outc > 64 {
+            return None;
+        }
+        let mut p = ft + 56;
+        if tflag & TFLAG_UNCOMMON != 0 {
+            p += 16;
+        }
+        let mut all = vec![];
+        for k in 0..inc + outc {
+            let t = img.read_u64(p + k * 8)?;
+            if !self.in_types(t) {
+                return None;
+            }
+            all.push(t);
+        }
+        let outs = all.split_off(inc as usize);
+        Some((all, outs))
+    }
+
+    /// How a value of the type at `t` is passed in registers.
+    pub fn layout(&self, img: &Image, t: u64, depth: u32) -> Option<crate::gostd::Layout> {
+        use crate::gostd::{IntKind::*, Layout::*};
+        if depth > 8 || !self.in_types(t) {
+            return None;
+        }
+        let size = img.read_u64(t)?;
+        Some(match img.read_bytes(t + 23, 1)?[0] & KIND_MASK {
+            1 => Bool,
+            2 | 6 => Int(8, Signed),
+            3 => Int(1, Signed),
+            4 => Int(2, Signed),
+            5 => Int(4, Signed),
+            7 | 11 | 12 => Int(8, Unsigned),
+            8 => Int(1, Unsigned),
+            9 => Int(2, Unsigned),
+            10 => Int(4, Unsigned),
+            13 => Float(4),
+            14 => Float(8),
+            15 => Struct(vec![Float(4), Float(4)]),
+            16 => Struct(vec![Float(8), Float(8)]),
+            // Array: element at +48, length at +64.
+            17 => match img.read_u64(t + 64)? {
+                0 => Struct(vec![]),
+                1 => self.layout(img, img.read_u64(t + 48)?, depth + 1)?,
+                _ => return None,
+            },
+            18 | 19 | 21 | 22 | 26 => Int(8, Pointer),
+            KIND_INTERFACE => Iface,
+            23 => Slice,
+            24 => String,
+            // Struct: fields slice at +56; each field is a name, a type and an offset.
+            25 => {
+                let (ptr, len) = (img.read_u64(t + 56)?, img.read_u64(t + 64)?);
+                if len > 64 {
+                    return None;
+                }
+                let mut fields = vec![];
+                let mut at = 0;
+                for k in 0..len {
+                    let ft = img.read_u64(ptr + k * 24 + 8)?;
+                    let off = img.read_u64(ptr + k * 24 + 16)?;
+                    let fsize = img.read_u64(ft)?;
+                    if fsize == 0 {
+                        continue;
+                    }
+                    if off != at {
+                        return None; // padding: the registers wouldn't line up with memory
+                    }
+                    fields.push(self.layout(img, ft, depth + 1)?);
+                    at += fsize;
+                }
+                if at != size {
+                    return None;
+                }
+                Struct(fields)
+            }
+            _ => return None,
+        })
     }
 
     fn imethods(&self, img: &Image, iface: u64) -> Option<Vec<String>> {

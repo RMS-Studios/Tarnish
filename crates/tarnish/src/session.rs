@@ -114,6 +114,9 @@ pub struct Session {
     pub notes: Vec<String>,
     layouts: HashMap<String, EnumLayout>,
     go_types: Option<crate::gotypes::GoTypes>,
+    /// Go: types defined for interface method calls, and the functions whose
+    /// method calls already have their signatures.
+    go_calls: (crate::gostd::Builder, BTreeSet<u64>),
     sigs: HashMap<u64, String>,
     plain: bool,
     d: Decompiler,
@@ -185,7 +188,7 @@ impl Session {
         if img.lang == SourceLang::Go && go_types.is_none() {
             notes.push("couldn't find Go's type descriptors; types and itabs stay as addresses".into());
         }
-        Ok(Session { img, rust, locs, notes, layouts, go_types, sigs, plain, d })
+        Ok(Session { img, rust, locs, notes, layouts, go_types, go_calls: Default::default(), sigs, plain, d })
     }
 
     /// All functions worth listing: named ones, plus unnamed ones that point
@@ -264,7 +267,17 @@ impl Session {
         let rust = if self.plain {
             c.clone()
         } else if self.img.lang == SourceLang::Go {
-            crate::golens::GoLens { img: &self.img, types: self.go_types.as_ref() }.apply(&c)
+            let lens = crate::golens::GoLens::new(&self.img, self.go_types.as_ref());
+            let out = lens.apply(&c);
+            let calls = lens.calls.take();
+            if !calls.is_empty() && self.go_calls.1.insert(addr) && self.go_method_signatures(&f, &calls) {
+                if let Ok(c2) = self.d.decompile(addr) {
+                    c = c2;
+                }
+                crate::golens::GoLens::new(&self.img, self.go_types.as_ref()).apply(&c)
+            } else {
+                out
+            }
         } else {
             let lens = rustify::Lens::new(&self.layouts).with_image(&self.img, &self.locs);
             match &self.rust {
@@ -273,6 +286,40 @@ impl Session {
             }
         };
         Ok(Decompiled { addr, name: f.display_name(), header, rust, engine: c })
+    }
+
+    /// Interface method calls in a Go function (`s.Area()`): the engine sees an
+    /// indirect call with no prototype, so a result (`float64` in X0) is lost.
+    /// `calls` are the (itab slot, interface) pairs the lens recognised; when
+    /// they account for every itab call in the machine code of that slot, give
+    /// those calls the method's signature from its type descriptor. Returns
+    /// whether any was set.
+    fn go_method_signatures(&mut self, f: &Function, calls: &[(usize, String)]) -> bool {
+        let Some(types) = &self.go_types else { return false };
+        let sites = crate::goabi::itab_calls(&self.img, f);
+        let mut set = false;
+        let slots: BTreeSet<usize> = calls.iter().map(|c| c.0).collect();
+        for k in slots {
+            let ifaces: BTreeSet<&str> = calls.iter().filter(|c| c.0 == k).map(|c| c.1.as_str()).collect();
+            let at: Vec<u64> = sites.iter().filter(|s| s.1 == k).map(|s| s.0).collect();
+            // One interface per slot, and as many calls in the code as recognised.
+            let [iface] = ifaces.into_iter().collect::<Vec<_>>()[..] else { continue };
+            if at.len() != calls.iter().filter(|c| c.0 == k).count() {
+                continue;
+            }
+            let Some(sig) = types.interface_method(&self.img, iface, k) else { continue };
+            let b = &mut self.go_calls.0;
+            let before = b.defs.len();
+            let Some(x) = b.signature(&sig) else { continue };
+            // Types the program's DWARF already defined are kept; each goes on its own.
+            for def in b.defs[before..].lines() {
+                let _ = self.d.define_types(&format!("<types>\n{def}\n</types>"));
+            }
+            for a in at {
+                set |= self.d.set_call_signature(f.addr, a, &x).is_ok();
+            }
+        }
+        set
     }
 
     /// Summary of the binary, one `(label, value)` per line.
@@ -406,6 +453,25 @@ fn apply_go_signatures(img: &Image, d: &mut Decompiler, notes: &mut Vec<String>)
             exact.clear();
         }
     }
+    // Without DWARF: the standard library's signatures, by name (see gostd).
+    if exact.is_empty() && img.bits == 64 {
+        let mut b = crate::gostd::Builder::default();
+        for f in img.functions.values() {
+            let Some(n) = f.name.as_deref() else { continue };
+            if img.go_lines.get(&f.addr).is_some_and(|(file, _)| file.ends_with(".s")) {
+                continue;
+            }
+            if let Some(x) = crate::gostd::lookup(n).and_then(|s| b.signature(&s)) {
+                exact.insert(f.addr, x);
+            }
+        }
+        if let Err(e) = d.define_types(&format!("<types>\n{}</types>", b.defs)) {
+            notes.push(format!("couldn't use the standard library's types ({e})"));
+            exact.clear();
+        } else if !exact.is_empty() {
+            notes.push(format!("typed {} standard library functions from their signatures", exact.len()));
+        }
+    }
     for f in img.functions.values() {
         let Some(n) = f.name.as_deref() else { continue };
         if go_noreturn(n) {
@@ -416,7 +482,8 @@ fn apply_go_signatures(img: &Image, d: &mut Decompiler, notes: &mut Vec<String>)
         } else if let Some(x) = exact.get(&f.addr).filter(|x| d.set_signature(f.addr, x).is_ok()) {
             let _ = x;
         } else if let Some(a) = args.get(&f.addr) {
-            let _ = d.set_signature(f.addr, &crate::goabi::signature(a, results.get(&f.addr).map(Vec::as_slice), crate::goabi::is_closure(n)));
+            let res = if crate::goabi::returns_nothing(n) { Some(&[][..]) } else { results.get(&f.addr).map(Vec::as_slice) };
+            let _ = d.set_signature(f.addr, &crate::goabi::signature(a, res, crate::goabi::is_closure(n)));
         }
     }
 }

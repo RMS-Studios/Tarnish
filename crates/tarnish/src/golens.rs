@@ -20,6 +20,14 @@ use std::sync::LazyLock;
 pub struct GoLens<'a> {
     pub img: &'a Image,
     pub types: Option<&'a GoTypes>,
+    /// Interface method calls found: (itab slot, interface), in order.
+    pub calls: std::cell::RefCell<Vec<(usize, String)>>,
+}
+
+impl<'a> GoLens<'a> {
+    pub fn new(img: &'a Image, types: Option<&'a GoTypes>) -> Self {
+        GoLens { img, types, calls: Default::default() }
+    }
 }
 
 static NEWOBJ: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"runtime\.newobject\(type\(([^()]+)\)\)").unwrap());
@@ -86,6 +94,7 @@ impl GoLens<'_> {
             }
         }
         lines = multi_returns(lines);
+        lines = crate::gotidy::apply(lines);
         self.method_calls(&mut lines);
         lines = crate::rustidioms::drop_noreturn_notes(lines, |l| l.starts_with("panic("));
         // Merged returns can now hold string pairs: `return 0x1400a90d5, 4;`.
@@ -94,6 +103,7 @@ impl GoLens<'_> {
         }
         lines = drop_unused_decls(lines);
         signature(&mut lines);
+        crate::gotidy::stripped_signature(&mut lines);
         let mut out = lines.join("\n");
         out.push('\n');
         out
@@ -184,7 +194,10 @@ impl GoLens<'_> {
                         .and_then(|t| types.interface_methods(self.img, t))
                         .and_then(|ms| ms.get(slot));
                     match name {
-                        Some(n) => format!("{var}.{n}("),
+                        Some(n) => {
+                            self.calls.borrow_mut().push((slot, ty[var].clone()));
+                            format!("{var}.{n}(")
+                        }
                         None => m[0].to_string(),
                     }
                 })
@@ -297,7 +310,7 @@ fn drop_write_barriers(lines: Vec<String>) -> Vec<String> {
     let mut i = 0;
     while i < lines.len() {
         let t = lines[i].trim();
-        if t.starts_with("if (") && t.contains("runtime.writeBarrier") && t.ends_with('{') {
+        if t.starts_with("if (") && (t.contains("runtime.writeBarrier") || t.contains("Ram0")) && t.ends_with('{') {
             let indent = lines[i].len() - lines[i].trim_start().len();
             let close = (i + 1..lines.len()).find(|&j| {
                 let l = &lines[j];

@@ -345,12 +345,18 @@ pub struct Translator<'a> {
     db: &'a TypeDb,
     traits: &'a HashMap<String, crate::vtables::Trait>,
     defined: HashSet<String>,
+    /// Engine name -> the PDB type it was made for. Short names collide
+    /// (std's `HashMap` wraps hashbrown's `HashMap`), and two types sharing a
+    /// name make a struct that contains itself, which hangs the engine.
+    owners: HashMap<String, String>,
+    /// PDB type name -> engine name, for types that had to be renamed.
+    renamed: HashMap<String, String>,
     pub defs: String,
 }
 
 impl<'a> Translator<'a> {
     pub fn new(db: &'a TypeDb, traits: &'a HashMap<String, crate::vtables::Trait>) -> Self {
-        Self { db, traits, defined: HashSet::new(), defs: String::new() }
+        Self { db, traits, defined: HashSet::new(), owners: HashMap::new(), renamed: HashMap::new(), defs: String::new() }
     }
 
     /// For a fat pointer to `dyn Trait`, a typed `vtable` field: pointer to a
@@ -420,17 +426,40 @@ impl<'a> Translator<'a> {
 
     /// Defines a named PDB type in the engine; returns its engine name.
     fn define(&mut self, name: &str, size: u32) -> String {
-        let pname = pretty(name);
-        if self.defined.contains(&pname) {
+        if let Some(n) = self.renamed.get(name) {
+            return n.clone();
+        }
+        let mut pname = pretty(name);
+        let key = same_type_key(name);
+        match self.owners.get(&pname) {
+            Some(owner) if *owner == key => return pname,
+            Some(_) => {
+                pname = self.unique_name(name, &pname);
+                self.renamed.insert(name.to_string(), pname.clone());
+            }
+            None => {
+                if self.defined.contains(&pname) {
+                    return pname;
+                }
+            }
+        }
+        self.owners.insert(pname.clone(), key);
+        self.defined.insert(pname.clone());
+        let renamed = self.renamed.contains_key(name);
+
+        if renamed {
+            // An enum layout is keyed by its short name, so a renamed enum
+            // can't use it; describe it as a struct (or blob) instead.
+        } else if let Some(e) = enum_layout(self.db, name) {
+            self.define_enum(&e);
             return pname;
         }
-        self.defined.insert(pname.clone());
 
         if let Some(e) = enum_layout(self.db, name) {
             self.define_enum(&e);
             return pname;
         }
-        if let Some(e) = self.db.enums.get(name) {
+        if let Some(e) = self.db.enums.get(name).filter(|_| !renamed) {
             let mut x = format!(
                 r#"<type name="{}" metatype="enum_uint" size="{}">"#,
                 xml_escape(&pname),
@@ -479,6 +508,21 @@ impl<'a> Translator<'a> {
             body.join("")
         );
         pname
+    }
+
+    /// A name for `name` that isn't taken: its crate in front of the short
+    /// name (`hashbrown::HashMap<&str, u32>`), then a number if needed.
+    fn unique_name(&self, name: &str, short: &str) -> String {
+        let krate = name.split("::").next().unwrap_or("").trim_start_matches(|c: char| !c.is_alphanumeric() && c != '_');
+        let krate = krate.split(['<', '$']).next_back().unwrap_or(krate);
+        let base = if krate.is_empty() || short.starts_with(krate) { short.to_string() } else { format!("{krate}::{short}") };
+        let mut n = base.clone();
+        let mut i = 2;
+        while self.defined.contains(&n) {
+            n = format!("{base}#{i}");
+            i += 1;
+        }
+        n
     }
 
     fn define_enum(&mut self, e: &EnumLayout) {
@@ -661,10 +705,27 @@ impl<'a> Translator<'a> {
                 }
                 Abi::Pair(a, b) => {
                     let (ea, eb) = pair_extents(a, b, p.size())?;
-                    // Each half takes its own positional slot; both must be registers.
-                    let ra = self.arg_reg(&mut slot, a.float, ea)?;
-                    let rb = self.arg_reg(&mut slot, b.float, eb)?;
+                    // Each half takes its own positional slot: a register
+                    // while they last, then an 8-byte stack slot.
                     let t = self.type_ref(p);
+                    if slot >= 4 {
+                        // Both halves on the stack, in consecutive slots.
+                        if ea != 8 {
+                            return None;
+                        }
+                        let off = 0x28 + 8 * (slot - 4);
+                        slot += 2;
+                        let _ = write!(x, r#"<param name="{name}" stack="{off:#x}">{t}</param>"#);
+                        continue;
+                    }
+                    let ra = self.arg_reg(&mut slot, a.float, ea)?;
+                    let rb = if slot >= 4 {
+                        let off = 0x28 + 8 * (slot - 4);
+                        slot += 1;
+                        format!("stack:{off:#x}:{eb}")
+                    } else {
+                        self.arg_reg(&mut slot, b.float, eb)?
+                    };
                     let _ = write!(x, r#"<param name="{name}" regs="{rb},{ra}">{t}</param>"#);
                 }
                 Abi::Aggregate if matches!(p.size(), 1 | 2 | 4 | 8) => {
@@ -703,6 +764,16 @@ impl<'a> Translator<'a> {
         // Shadow space is 0x20 bytes above the return address.
         Some(format!(r#"stack="{:#x}""#, 0x28 + 8 * (s - 4)))
     }
+}
+
+/// Two PDB names for the same type: the allocator parameter and spaces
+/// don't make a different type.
+fn same_type_key(name: &str) -> String {
+    let mut s = name.to_string();
+    for noise in [",alloc::alloc::Global", ", alloc::alloc::Global"] {
+        s = s.replace(noise, "");
+    }
+    s.split_whitespace().collect()
 }
 
 fn align_of(size: u32) -> u32 {

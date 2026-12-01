@@ -16,6 +16,7 @@ extern "C" {
     fn tarnish_init(ctx: *mut c_void, spec_dir: *const c_char, target: *const c_char, err: *mut *mut c_char) -> c_int;
     fn tarnish_define_types(ctx: *mut c_void, xml: *const c_char, err: *mut *mut c_char) -> c_int;
     fn tarnish_set_signature(ctx: *mut c_void, addr: u64, xml: *const c_char, err: *mut *mut c_char) -> c_int;
+    fn tarnish_set_call_signature(ctx: *mut c_void, func: u64, call: u64, xml: *const c_char, err: *mut *mut c_char) -> c_int;
     fn tarnish_decompile(ctx: *mut c_void, addr: u64, out: *mut *mut c_char) -> c_int;
     fn tarnish_free_string(s: *mut c_char);
     fn tarnish_compile_spec_main(argc: c_int, argv: *mut *mut c_char) -> c_int;
@@ -79,6 +80,16 @@ impl Decompiler {
         let x = CString::new(xml).map_err(|e| e.to_string())?;
         let mut err = std::ptr::null_mut();
         let rc = unsafe { tarnish_set_signature(self.ctx, addr, x.as_ptr(), &mut err) };
+        if rc == 0 { Ok(()) } else { Err(take_string(err)) }
+    }
+
+    /// Gives the call instruction at `call` inside function `func` its own
+    /// prototype (same `<sig>` XML); for indirect calls. Applies from the next
+    /// decompile of `func`.
+    pub fn set_call_signature(&mut self, func: u64, call: u64, xml: &str) -> Result<(), String> {
+        let x = CString::new(xml).map_err(|e| e.to_string())?;
+        let mut err = std::ptr::null_mut();
+        let rc = unsafe { tarnish_set_call_signature(self.ctx, func, call, x.as_ptr(), &mut err) };
         if rc == 0 { Ok(()) } else { Err(take_string(err)) }
     }
 

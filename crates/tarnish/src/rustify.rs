@@ -140,8 +140,15 @@ impl<'a> Lens<'a> {
         for l in lines.iter_mut() {
             *l = crate::rustidioms::panics(l);
         }
-        lines = crate::rustidioms::drop_noreturn_notes(lines, |l| l.starts_with("panic!("));
+        lines = crate::rustidioms::drop_noreturn_notes(lines, |l| {
+            l.starts_with("panic!(") || l.split('(').next().is_some_and(crate::rustidioms::is_noreturn)
+        });
         lines = crate::rustidioms::runtime_calls(lines);
+        lines = crate::rustidioms::std_plumbing(lines);
+        if let Some((img, _)) = self.image {
+            lines = crate::rustfmt::format_calls(lines, |a, n| img.read_bytes(a, n).map(<[u8]>::to_vec));
+        }
+        lines = crate::rustidioms::tidy_returns(lines);
         if crate::rustidioms::option_returns(&mut lines) {
             if let Some(at) = lines.iter().position(|l| l.starts_with("fn ")) {
                 lines.insert(at, "// tarnish: Option inferred from (0|1, value) returns".into());
@@ -651,8 +658,22 @@ fn flatten_payload_union(line: &str) -> String {
 /// join them so each statement is one line for pattern matching.
 pub(crate) fn join_wrapped(c: &str) -> Vec<String> {
     let mut out: Vec<String> = vec![];
+    let mut in_body = false;
     for line in c.lines() {
         let indent = line.len() - line.trim_start().len();
+        in_body |= line == "{";
+        // A long return type puts the signature on two lines, both at
+        // column 0: `HashMap<&str, u32> *` then `name(params)`.
+        if !in_body && indent == 0 && line.contains('(') {
+            if let Some(prev) = out.last_mut() {
+                let p = prev.trim();
+                if !p.is_empty() && !p.starts_with("//") && !p.contains('(') && !p.ends_with(';') {
+                    prev.push(' ');
+                    prev.push_str(line);
+                    continue;
+                }
+            }
+        }
         if let Some(prev) = out.last_mut() {
             let p = prev.trim_end();
             let prev_indent = prev.len() - prev.trim_start().len();

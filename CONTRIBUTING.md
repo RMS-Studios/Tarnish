@@ -75,10 +75,11 @@ recovers from a stripped binary even when the PDB is next to it.
 | Trait objects and vtables | `vtables.rs` |
 | Library signatures for stripped binaries | `sigs.rs` |
 | Panic locations, string literals | `rdata.rs` |
-| Rewriting output into Rust (the lens) | `rustify.rs`; standard-library calls (panics, alloc, print) in `rustidioms.rs` |
+| Rewriting output into Rust (the lens) | `rustify.rs`; standard-library calls (panics, alloc, `?`, `Vec` returns) in `rustidioms.rs`; `print!`/`format!` in `rustfmt.rs` |
 | Go: function table, register ABI, type descriptors | `gopclntab.rs`, `goabi.rs`, `gotypes.rs` |
 | Go: DWARF names and types | `godwarf.rs` |
-| Go: the lens, and runtime calls rewritten as Go | `golens.rs`, `goidioms.rs` |
+| Go: the lens, and runtime calls rewritten as Go | `golens.rs`, `goidioms.rs`; statements rebuilt over several lines (`append`, `fmt.Println` arguments, temporaries) in `gotidy.rs` |
+| Go: standard-library signatures for stripped binaries | `gostd.rs`, the table `gostd.tsv` (regenerate with `cd scripts/gostd && go run . > ../../crates/tarnish/src/gostd.tsv`) |
 | Opening a binary and decompiling (shared by CLI and GUI) | `session.rs` |
 | Command line | `crates/tarnish/src/main.rs` |
 | Desktop app | `crates/tarnish-gui/src/` |

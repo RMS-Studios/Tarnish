@@ -201,9 +201,11 @@ fn strings(args: &[&str], want: usize) -> Option<Vec<String>> {
 /// The map and key of a map call: `(type, m, key)`, where a string key in a
 /// stripped binary may be two words.
 fn map_key(name: &str, a: &[&str]) -> Option<(String, String)> {
+    // A map header on the stack (`make(map)` that doesn't escape) is passed by address.
+    let m = |m: &str| m.strip_prefix('&').unwrap_or(m).to_string();
     match a {
-        [_, m, k] => Some((m.to_string(), k.to_string())),
-        [_, m, p, n] if name.ends_with("_faststr") => Some((m.to_string(), format!("unsafe.String({p}, {n})"))),
+        [_, mp, k] => Some((m(mp), k.to_string())),
+        [_, mp, p, n] if name.ends_with("_faststr") => Some((m(mp), format!("unsafe.String({p}, {n})"))),
         _ => None,
     }
 }
