@@ -10,6 +10,8 @@ under a heading for that release (`## Tarnish <hash> (<date>)`) and leave
 
 ## Unreleased
 
+## Tarnish 98d14a9 (2026-12-01)
+
 Tarnish now decompiles Go as well as Rust, and runs on Linux as well as Windows.
 
 ### Linux
