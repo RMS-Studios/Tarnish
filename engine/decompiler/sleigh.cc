@@ -527,6 +527,23 @@ void Sleigh::reset(LoadImage *ld,ContextDatabase *c_db)
   discache = (DisassemblyCache *)0;
 }
 
+/// Throws away every cached instruction parse, for when the program's bytes
+/// were changed in place (Tarnish's binary patching).
+void Sleigh::flushInstructions(void)
+
+{
+  if (discache == (DisassemblyCache *)0) return;
+  delete discache;
+  pcode_cache.clear();
+  uint4 parser_cachesize = 2;
+  uint4 parser_windowsize = 32;
+  if ((maxdelayslotbytes > 1)||(unique_allocatemask != 0)) {
+    parser_cachesize = 8;
+    parser_windowsize = 256;
+  }
+  discache = new DisassemblyCache(this,cache,getConstantSpace(),parser_cachesize,parser_windowsize);
+}
+
 /// The .sla file from the document store is loaded and cache objects are prepared
 /// \param store is the document store containing the main \<sleigh> tag.
 void Sleigh::initialize(DocumentStorage &store)

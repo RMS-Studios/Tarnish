@@ -444,6 +444,18 @@ bool FlowInfo::processInstruction(const Address &curaddr,bool &startbasic)
       }
     }
   }
+  catch(DataUnavailError &err) {
+    // Tarnish: flow reached an address with no bytes (a bad jump-table
+    // guess, or code that only exists at run time). Stop this path here,
+    // like bad instruction data, rather than failing the whole function.
+    step = 1;
+    artificialHalt(curaddr,PcodeOp::badinstruction);
+    data.warning("No bytes here - Truncating control flow here",curaddr);
+    if (!hasBadData()) {
+      flags |= baddata_present;
+      data.warningHeader("Control flow reached addresses with no bytes in the file");
+    }
+  }
   catch(BadDataError &err) {
     if ((flags & error_baddata)!=0)
       throw err;		// rethrow

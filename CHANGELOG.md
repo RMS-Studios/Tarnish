@@ -10,6 +10,20 @@ under a heading for that release (`## Tarnish <hash> (<date>)`) and leave
 
 ## Unreleased
 
+### Patching
+- Patch the open program and save a patched copy. In the desktop app, right-click an instruction in the Listing to NOP it, flip a conditional jump, make it always or never jump, or patch it; right-click a function label to make it return 0 or 1 right away. **Patch…** (Ctrl+P) takes an address, function name or `name+0x10` and shows the bytes before and after; the **Patches** tab lists changes, Ctrl+Z undoes the last, **Save patched…** (Ctrl+S) writes `name.patched.exe`. The original is never overwritten.
+- Patches apply at once: the decompile and listing show the patched code (the engine now takes byte changes in place and forgets the instructions it had parsed).
+- A change can be hex bytes, instructions (`mov eax, 1; ret`, `jmp`/`jcc`/`call` to an address, `push`/`pop`, `xor`/`add`/`sub`/`cmp`/`test`/`mov` on registers) or a shortcut (`nop`, `flip`, `always`, `never`, `ret N`). Short changes are padded with `nop`s to the end of the instruction they cut into; the PE checksum is updated when the file has one.
+- `tarnish patch <file> -e ADDRESS=CHANGE... [-o out] [--show fn] [--dry-run]` does the same from the command line.
+
+### Fixes
+- `&dyn Trait` arguments LLVM split into the data pointer plus the methods the function calls (`shout(s, vtable.volume, vtable.louder, n)`) read as the source again: `fn shout(param_1: &dyn Speaker, param_4: u32)` with `param_1.louder(param_4) + param_1.volume()`. The vtable slots come from the first call site.
+- Functions with misread jump tables (`std::path::Components::next` and `eq`) decompiled to an error. Jump-table targets outside the function's known bounds are now cut off, and flow that reaches bytes outside the file stops there with a warning instead of failing the whole function.
+- The "parameters inferred" note no longer disappears the second time a function is decompiled.
+- `return 7;` was dropped by the declaration cleanup, which took it for a variable declaration.
+- Stripped Go: interface method calls keep their results (`fVar1 = ...(param_1[1]); t = fVar1 + t`), with argument and result registers read from the code around the call.
+- Stripped Go: signatures worked out from a function's body (`func main.greet(param_1 string) string`) are given to the engine, so callers get `sVar6 = main.greet("gopher")` and `slVar8 = main.squares(4)` instead of words. The program's own callees are decompiled first for this.
+
 ### Rust
 - `println!`, `print!`, `eprintln!` and `format!` come back with their format strings and arguments: `println!("{} = {}", param_1, param_2)` and `Err(format!("out of range: {}", n))` instead of a call with an argument array built on the stack. Tarnish reads rustc's compact format templates, including width, precision and flags (`{:.2}`, `{:08x}`).
 - `?` on a `Result`: the branch that copies the error out of the callee's result is `return Err(e); // ?`.

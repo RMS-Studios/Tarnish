@@ -12,6 +12,8 @@ extern "C" {
     fn tarnish_destroy(ctx: *mut c_void);
     fn tarnish_add_section(ctx: *mut c_void, addr: u64, data: *const u8, len: usize, readonly: c_int);
     fn tarnish_add_symbol(ctx: *mut c_void, addr: u64, name: *const c_char);
+    fn tarnish_set_function_end(ctx: *mut c_void, start: u64, end: u64);
+    fn tarnish_write_bytes(ctx: *mut c_void, addr: u64, data: *const u8, len: usize) -> usize;
     fn tarnish_add_data_symbol(ctx: *mut c_void, addr: u64, name: *const c_char, size: u32);
     fn tarnish_init(ctx: *mut c_void, spec_dir: *const c_char, target: *const c_char, err: *mut *mut c_char) -> c_int;
     fn tarnish_define_types(ctx: *mut c_void, xml: *const c_char, err: *mut *mut c_char) -> c_int;
@@ -38,6 +40,18 @@ impl Decompiler {
     pub fn add_section(&mut self, addr: u64, data: &[u8], readonly: bool) {
         assert!(!self.ready, "add sections before init");
         unsafe { tarnish_add_section(self.ctx, addr, data.as_ptr(), data.len(), readonly as c_int) }
+    }
+
+    /// Where a function ends (exclusive). Jump-table targets outside it are
+    /// treated as a misread table.
+    pub fn set_function_end(&mut self, start: u64, end: u64) {
+        unsafe { tarnish_set_function_end(self.ctx, start, end) }
+    }
+
+    /// Overwrites mapped bytes (a binary patch); later decompiles see them.
+    /// Returns how many of the bytes fell inside a section.
+    pub fn write_bytes(&mut self, addr: u64, data: &[u8]) -> usize {
+        unsafe { tarnish_write_bytes(self.ctx, addr, data.as_ptr(), data.len()) }
     }
 
     /// Name a function so calls to it show up by name.

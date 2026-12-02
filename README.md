@@ -133,6 +133,15 @@ Open a binary with **Open…** (Ctrl+O) or drop it on the window.
   implementations, and notes from loading.
 - **Ignore PDB** treats the next binary as stripped, to see what Tarnish
   recovers without debug info.
+- **Patching**: right-click an instruction in the Listing to NOP it, flip a
+  conditional jump (`je` ↔ `jne`), make it always or never jump, or patch it
+  with your own bytes or instructions; right-click a function label (or
+  press **Patch…** above the decompiled code) to make it return 0 or 1 right
+  away. **Patch…** (Ctrl+P) takes an address, a function name or
+  `name+0x10`, and shows the bytes before and after. Patches apply at once,
+  so the decompile and listing show the patched code; the **Patches** tab
+  lists them, Ctrl+Z undoes the last, and **Save patched…** (Ctrl+S) writes
+  a copy (`name.patched.exe`). The original file is never changed.
 
 The engine runs on its own thread and stays loaded, so moving between
 functions is quick and the window never blocks.
@@ -145,6 +154,21 @@ tarnish funcs     <file> [-f text]       # functions; unnamed ones show their so
 tarnish decompile <file> <function>      # by name, part of a name, sub_<hex> or 0x<addr>
 tarnish traits    <file>                 # dyn traits: method slots, implementors, vtables
 tarnish sigs add  <exe-with-pdb>...      # learn library signatures for stripped binaries
+tarnish patch     <file> -e ADDRESS=CHANGE... [-o out] [--show fn] [--dry-run]
+```
+
+`patch` takes one `-e` per change. ADDRESS is `0x...`, a function name, or
+`name+0x10`. CHANGE is hex bytes (`90 90`), instructions (`mov eax, 1; ret`,
+`jmp 0x140001234`, `je`/`jne`/... , `call`, `push`, `pop`, `xor`/`add`/
+`sub`/`cmp`/`test`/`mov` on registers), or a shortcut for the instruction
+already there: `nop`, `flip`, `always`, `never`, `ret N`. A change shorter
+than the instructions it covers is padded with `nop`s, the PE checksum is
+updated when the file has one, and the patched copy is saved next to the
+original unless `-o` says where:
+
+```powershell
+tarnish patch app.exe -e "check_license=ret 1" -o app.cracked.exe
+tarnish patch app.exe -e "main+0x1c=flip" --show main --dry-run
 ```
 
 Global flags: `--no-pdb` treats a binary as stripped even if its PDB exists;
@@ -276,18 +300,25 @@ align)` / `dealloc(..)`, and printing reads `print!(...)`.
 
 - Stripped binaries: `Option` is inferred from `(0|1, value)` returns, but
   other enum *types* aren't recovered yet, and callers still see the pair.
-- `print!`/`println!` show as `print!(...)`: the format arguments are built
-  on the stack and not reassembled yet.
+- `print!`/`println!`/`format!` arguments are put back from the stack array
+  in the common shapes; when one can't be traced it shows as `_`. Debug vs
+  Display vs hex is guessed from where the formatting function lives.
 - Niche enums whose payload is a whole struct (`Err(String)`) still show bytes
   through the wrong variant inside the `else` branch.
-- The LLVM-signature check only covers the function being decompiled.
+- The LLVM-signature check only covers the function being decompiled; a
+  `&dyn` argument LLVM split into separate method arguments is put back
+  from its first call site.
+- Patching assembles a small set of x86 instructions; anything else goes in
+  as hex bytes. Patches change bytes in place: there's no room to grow a
+  function.
 - `dyn` calls are rewritten for the two shapes seen so far.
 - The lens is text-based; it only rewrites shapes it fully recognises.
-- Go without DWARF: result *types* aren't known (results show as `undef8`
-  words, counted from how callers use them), and a result nobody reads is
-  missed. `append` shows as `growslice(...) /* append */` followed by the store.
+- Go without DWARF: result types are only known for the standard library
+  and for the program's functions whose bodies show them (strings, slices);
+  other results are `undef8` words. Signatures worked out from a body reach
+  the callers decompiled after it.
 - Go interface calls are named only with DWARF (the interface type has to be
-  known); a method's result isn't attached to the call yet.
+  known); without it the call keeps its result but shows as an itab slot.
 - Go assembly functions keep inferred arguments; their DWARF lists none.
 - Go on 32-bit x86 gets names and source lines but not argument recovery
   (it passes arguments on the stack).

@@ -372,6 +372,11 @@ public:
 ///   - A straight-line calculation from switch variable to BRANCHIND
 ///   - The switch variable is bounded by one or more \e guards that branch around the BRANCHIND
 ///   - The unnormalized switch variable is recovered from the normalized variable through some basic transforms
+/// Tarnish: when set, says whether \e target can be a jump-table destination
+/// inside the function starting at \e func (false when it lies outside the
+/// function's known bounds). Used to cut off misread tables.
+extern bool (*tarnish_jump_target_ok)(uintb func,uintb target);
+
 class JumpBasic : public JumpModel {
 protected:
   JumpValuesRange *jrange;		///< Range of values for the (normalized) switch variable

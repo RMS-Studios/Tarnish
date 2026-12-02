@@ -51,6 +51,31 @@ enum Cmd {
         #[arg(long)]
         raw: bool,
     },
+    /// Patch bytes or instructions and save a patched copy of the program
+    ///
+    /// Each --edit is ADDRESS=CHANGE. ADDRESS is 0x..., a function name, or
+    /// name+0x10. CHANGE is hex bytes ("90 90"), instructions ("mov eax, 1;
+    /// ret"), or a shortcut on the instruction there: nop, flip (je <-> jne),
+    /// always / never (a conditional jump), "ret N" (return N at once).
+    #[command(after_help = "Examples:
+  tarnish patch app.exe -e 0x140001234=nop
+  tarnish patch app.exe -e \"check_license=ret 1\" -o app.cracked.exe
+  tarnish patch app.exe -e \"main+0x1c=flip\" --show main")]
+    Patch {
+        file: PathBuf,
+        /// ADDRESS=CHANGE, repeatable
+        #[arg(short, long = "edit", required = true)]
+        edits: Vec<String>,
+        /// Where to save (default: NAME.patched.EXT next to the original)
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+        /// Decompile this function after patching, to check the result
+        #[arg(long)]
+        show: Option<String>,
+        /// Show what would change without saving
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// List traits used as `dyn`: method slots, implementing types and their vtables
     Traits {
         file: PathBuf,
@@ -96,6 +121,7 @@ fn main() {
         Cmd::Decompile { file, function, types, raw } => decompile(file, &function, types, raw),
         Cmd::Types { file, function } => dump_types(file, &function),
         Cmd::Traits { file, filter } => traits(file, filter),
+        Cmd::Patch { file, edits, out, show, dry_run } => patch(file, &edits, out, show, dry_run),
         Cmd::PrepareSpecs => tarnish::specs::ensure_x86().map(|d| println!("{}", d.display())),
         Cmd::CompileSpec { args } => std::process::exit(tarnish_engine::compile_spec(&args)),
     };
@@ -152,6 +178,34 @@ fn funcs(file: PathBuf, filter: Option<String>, all: bool) -> Result<()> {
         shown += 1;
     }
     eprintln!("{shown} functions");
+    Ok(())
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect::<Vec<_>>().join(" ")
+}
+
+fn patch(file: PathBuf, edits: &[String], out: Option<PathBuf>, show: Option<String>, dry_run: bool) -> Result<()> {
+    let mut s = open(&file, false)?;
+    for e in edits {
+        let (a, change) = e.split_once('=').ok_or_else(|| anyhow::anyhow!("`{e}`: write ADDRESS=CHANGE"))?;
+        let addr = s.resolve_address(a)?;
+        let p = s.patch(addr, change).map_err(|err| err.context(format!("patching {a}")))?;
+        println!("{:#x}  {}  ->  {}   ({})", p.addr, hex(&p.old), hex(&p.new), p.what);
+    }
+    if let Some(f) = show {
+        let addr = s.resolve_address(&f)?;
+        let d = s.decompile(addr)?;
+        println!();
+        print!("{}", d.text(true));
+    }
+    if dry_run {
+        eprintln!("dry run: nothing saved");
+        return Ok(());
+    }
+    let out = out.unwrap_or_else(|| s.patched_path());
+    s.save_patched(&out)?;
+    eprintln!("saved {}", out.display());
     Ok(())
 }
 

@@ -1635,6 +1635,8 @@ bool JumpBasic::foldInGuards(Funcdata *fd,JumpTable *jump)
   return change;
 }
 
+bool (*tarnish_jump_target_ok)(uintb func,uintb target) = (bool (*)(uintb,uintb))0;
+
 bool JumpBasic::sanityCheck(Funcdata *fd,PcodeOp *indop,vector<Address> &addresstable,
 			    vector<LoadTable> &loadpoints,vector<int4> *loadcounts)
 {
@@ -1644,10 +1646,13 @@ bool JumpBasic::sanityCheck(Funcdata *fd,PcodeOp *indop,vector<Address> &address
   uintb diff;
   if (addresstable.empty()) return true;
   Address addr = addresstable[0];
+  uintb func = fd->getAddress().getOffset();
+  bool bounded = tarnish_jump_target_ok != (bool (*)(uintb,uintb))0;
   i = 0;
-  if (addr.getOffset() != 0) {
+  if (addr.getOffset() != 0 && (!bounded || tarnish_jump_target_ok(func,addr.getOffset()))) {
     for(i=1;i<addresstable.size();++i) {
       if (addresstable[i].getOffset() == 0) break;
+      if (bounded && !tarnish_jump_target_ok(func,addresstable[i].getOffset())) break;
       diff = (addr.getOffset() < addresstable[i].getOffset()) ? 
 	(addresstable[i].getOffset()-addr.getOffset()) :
 	(addr.getOffset()-addresstable[i].getOffset());

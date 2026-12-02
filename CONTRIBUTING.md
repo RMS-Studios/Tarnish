@@ -81,6 +81,7 @@ recovers from a stripped binary even when the PDB is next to it.
 | Go: the lens, and runtime calls rewritten as Go | `golens.rs`, `goidioms.rs`; statements rebuilt over several lines (`append`, `fmt.Println` arguments, temporaries) in `gotidy.rs` |
 | Go: standard-library signatures for stripped binaries | `gostd.rs`, the table `gostd.tsv` (regenerate with `cd scripts/gostd && go run . > ../../crates/tarnish/src/gostd.tsv`) |
 | Opening a binary and decompiling (shared by CLI and GUI) | `session.rs` |
+| Binary patching: address to file offset, the small assembler, saving | `patch.rs` (the engine sees patched bytes through `tarnish_write_bytes` in `shim.cc`) |
 | Command line | `crates/tarnish/src/main.rs` |
 | Desktop app | `crates/tarnish-gui/src/` |
 | The C API into the engine | `crates/tarnish-engine/cpp/shim.cc`, `src/lib.rs` |

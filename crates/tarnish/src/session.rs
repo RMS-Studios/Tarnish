@@ -120,6 +120,18 @@ pub struct Session {
     sigs: HashMap<u64, String>,
     plain: bool,
     d: Decompiler,
+    /// Stripped Go: functions whose signature was worked out from their body
+    /// (or tried), so callers see `string` / `[]T` instead of words.
+    go_body_sigs: BTreeSet<u64>,
+    /// Set while decompiling callees first, so that doesn't recurse.
+    prefetching: bool,
+    /// Go functions whose interface calls got register-ABI signatures.
+    go_abi_calls: BTreeSet<u64>,
+    /// Functions whose PDB signature didn't fit the code, with the note
+    /// saying so (shown on every decompile, not just the first).
+    inferred: HashMap<u64, String>,
+    /// The file's bytes with the user's patches, once they make one.
+    patcher: Option<crate::patch::Patcher>,
 }
 
 impl Session {
@@ -144,6 +156,11 @@ impl Session {
         let mut d = Decompiler::new();
         for s in &img.sections {
             d.add_section(s.addr, &s.data, s.readonly);
+        }
+        for f in img.functions.values() {
+            if let Some(end) = f.end {
+                d.set_function_end(f.addr, end);
+            }
         }
         // Demangled Rust names repeat a lot (generic instances, closures), and
         // the engine's symbol table wants them distinct.
@@ -188,7 +205,91 @@ impl Session {
         if img.lang == SourceLang::Go && go_types.is_none() {
             notes.push("couldn't find Go's type descriptors; types and itabs stay as addresses".into());
         }
-        Ok(Session { img, rust, locs, notes, layouts, go_types, go_calls: Default::default(), sigs, plain, d })
+        Ok(Session { img, rust, locs, notes, layouts, go_types, go_calls: Default::default(), sigs, plain, d, inferred: HashMap::new(), go_abi_calls: BTreeSet::new(), go_body_sigs: BTreeSet::new(), prefetching: false, patcher: None })
+    }
+
+    /// An address typed by the user: `0x1400..`, a function name, or
+    /// `name+0x10`.
+    pub fn resolve_address(&self, q: &str) -> Result<u64> {
+        let q = q.trim();
+        if let Some(h) = q.strip_prefix("0x") {
+            if let Ok(v) = u64::from_str_radix(h, 16) {
+                return Ok(v);
+            }
+        }
+        let (name, off) = match q.rsplit_once('+') {
+            Some((n, o)) => {
+                let o = o.trim();
+                let v = match o.strip_prefix("0x") {
+                    Some(h) => u64::from_str_radix(h, 16),
+                    None => o.parse(),
+                };
+                (n.trim(), v.map_err(|_| anyhow!("bad offset `{o}` in `{q}`"))?)
+            }
+            None => (q, 0),
+        };
+        Ok(self.img.resolve(name)?.addr + off)
+    }
+
+    /// Patches `addr` with `edit` (hex bytes, an instruction, or a shortcut
+    /// like `nop` / `flip`; see [`crate::patch`]). The change shows in
+    /// later decompiles and listings at once; [`Session::save_patched`]
+    /// writes the patched file.
+    pub fn patch(&mut self, addr: u64, edit: &str) -> Result<crate::patch::Patch> {
+        let p = self.patcher()?.apply(addr, edit)?.clone();
+        self.write_mapped(p.addr, &p.new);
+        Ok(p)
+    }
+
+    /// The bytes `edit` would write at `addr`, without writing them.
+    pub fn patch_preview(&mut self, addr: u64, edit: &str) -> Result<Vec<u8>> {
+        self.patcher()?.assemble_at(addr, edit)
+    }
+
+    /// Takes back the latest patch.
+    pub fn undo_patch(&mut self) -> Option<crate::patch::Patch> {
+        let p = self.patcher.as_mut()?.undo()?;
+        self.write_mapped(p.addr, &p.old);
+        Some(p)
+    }
+
+    /// Patches made so far, oldest first.
+    pub fn patches(&self) -> &[crate::patch::Patch] {
+        self.patcher.as_ref().map(|p| p.patches.as_slice()).unwrap_or(&[])
+    }
+
+    /// Writes the patched program to `path` (never over the original).
+    pub fn save_patched(&self, path: &Path) -> Result<()> {
+        match &self.patcher {
+            Some(p) if !p.patches.is_empty() => p.save(path),
+            _ => Err(anyhow!("nothing has been patched")),
+        }
+    }
+
+    /// Where [`Session::save_patched`] suggests saving: `name.patched.exe`.
+    pub fn patched_path(&self) -> std::path::PathBuf {
+        match &self.patcher {
+            Some(p) => p.default_output(),
+            None => crate::patch::Patcher::from_bytes(&self.img.path, vec![]).map(|p| p.default_output()).unwrap_or_default(),
+        }
+    }
+
+    fn patcher(&mut self) -> Result<&mut crate::patch::Patcher> {
+        if self.patcher.is_none() {
+            self.patcher = Some(crate::patch::Patcher::open(&self.img.path)?);
+        }
+        Ok(self.patcher.as_mut().unwrap())
+    }
+
+    /// Changes mapped bytes in the image and the engine.
+    fn write_mapped(&mut self, addr: u64, bytes: &[u8]) {
+        for (i, &b) in bytes.iter().enumerate() {
+            let a = addr + i as u64;
+            if let Some(s) = self.img.sections.iter_mut().find(|s| a >= s.addr && a < s.addr + s.data.len() as u64) {
+                s.data[(a - s.addr) as usize] = b;
+            }
+        }
+        self.d.write_bytes(addr, bytes);
     }
 
     /// All functions worth listing: named ones, plus unnamed ones that point
@@ -237,6 +338,19 @@ impl Session {
             mangled: None,
             aliases: vec![],
         });
+        // Stripped Go: the program's own callees first, so the signatures
+        // their bodies reveal are in place for this function's calls.
+        if self.img.lang == SourceLang::Go && self.img.go_dwarf.is_none() && !self.prefetching {
+            self.prefetching = true;
+            let callees: BTreeSet<u64> = crate::disasm::calls(&self.img, &f).into_iter().map(|c| c.0).collect();
+            for callee in callees.into_iter().take(48) {
+                let own = self.img.functions.get(&callee).and_then(|c| c.name.as_deref()).is_some_and(|n| !crate::gopclntab::is_library_name(n));
+                if own && callee != addr && !self.go_body_sigs.contains(&callee) {
+                    let _ = self.decompile(callee);
+                }
+            }
+            self.prefetching = false;
+        }
         let mut c = self.d.decompile(addr).map_err(|e| anyhow!("decompiling {addr:#x}: {e}"))?;
         let mut header = vec![];
         let src = self.source_lines(&f);
@@ -256,36 +370,234 @@ impl Session {
                     if let Ok(c2) = self.d.decompile(addr) {
                         c = c2;
                         self.sigs.remove(&addr);
-                        header.push(format!(
-                            "// tarnish: parameters inferred; the PDB signature doesn't match the code (reads {})",
-                            odd.join(", ")
-                        ));
+                        self.inferred.insert(
+                            addr,
+                            format!("// tarnish: parameters inferred; the PDB signature doesn't match the code (reads {})", odd.join(", ")),
+                        );
                     }
                 }
             }
         }
+        let mut rust_note = None;
         let rust = if self.plain {
             c.clone()
         } else if self.img.lang == SourceLang::Go {
+            // Interface method calls first get signatures from the register
+            // ABI (what's set before, what's read after); calls whose
+            // interface the lens recognises get the exact one below.
+            if !self.go_calls.1.contains(&addr) && self.go_abi_calls.insert(addr) {
+                let mut set = false;
+                for (at, x) in crate::goabi::itab_call_signatures(&self.img, &f) {
+                    set |= self.d.set_call_signature(addr, at, &x).is_ok();
+                }
+                if set {
+                    if let Ok(c2) = self.d.decompile(addr) {
+                        c = c2;
+                    }
+                }
+            }
             let lens = crate::golens::GoLens::new(&self.img, self.go_types.as_ref());
             let out = lens.apply(&c);
             let calls = lens.calls.take();
-            if !calls.is_empty() && self.go_calls.1.insert(addr) && self.go_method_signatures(&f, &calls) {
+            let out = if !calls.is_empty() && self.go_calls.1.insert(addr) && self.go_method_signatures(&f, &calls) {
                 if let Ok(c2) = self.d.decompile(addr) {
                     c = c2;
                 }
                 crate::golens::GoLens::new(&self.img, self.go_types.as_ref()).apply(&c)
             } else {
                 out
+            };
+            if self.img.go_dwarf.is_none() && self.go_body_sigs.insert(addr) {
+                self.remember_go_signature(addr, &out);
             }
+            out
         } else {
             let lens = rustify::Lens::new(&self.layouts).with_image(&self.img, &self.locs);
-            match &self.rust {
+            let out = match &self.rust {
                 Some(r) => lens.with_traits(&r.traits).apply(&c),
                 None => lens.apply(&c),
+            };
+            match self.inferred.contains_key(&addr).then(|| self.split_dyn_methods(addr, &out)).flatten() {
+                Some((text, note)) => {
+                    rust_note = Some(note);
+                    text
+                }
+                None => out,
             }
         };
+        match rust_note {
+            Some(n) => header.push(n),
+            None => header.extend(self.inferred.get(&addr).cloned()),
+        }
         Ok(Decompiled { addr, name: f.display_name(), header, rust, engine: c })
+    }
+
+    /// LLVM sometimes passes a `&dyn Trait` argument as its data pointer plus
+    /// the methods the function calls, loaded out of the vtable by the caller
+    /// (`shout(s, vtable.volume, vtable.louder, n)`), so the PDB signature no
+    /// longer fits and the engine shows `(*param_3)(param_1,n)`. The caller
+    /// shows which vtable slot went into which register; with that, calls
+    /// read `param_1.louder(n)` and the signature is the source's again.
+    /// Returns the new text and a note.
+    fn split_dyn_methods(&self, addr: u64, text: &str) -> Option<(String, String)> {
+        let r = self.rust.as_ref()?;
+        let sig = r.db.signatures.get(&addr)?;
+        // The `&dyn Trait` parameter and its trait.
+        let (dyn_index, tr) = sig.params.iter().enumerate().find_map(|(i, p)| {
+            let crate::pdbtypes::Ty::Named { name, .. } = p else { return None };
+            let inner = name.strip_prefix("ref$<dyn$<").or_else(|| name.strip_prefix("ref_mut$<dyn$<"))?;
+            let path = inner.trim_end_matches(['>', ' ']);
+            r.traits.get(path).map(|t| (i, t))
+        })?;
+        let slots = crate::disasm::vtable_slot_args(&self.img, addr)?;
+        // Only parameters the engine typed as code pointers are methods.
+        let sig_text = text.lines().find(|l| l.starts_with("fn "))?;
+        let code_params: Vec<String> = crate::rustidioms::split_args(&sig_text[sig_text.find('(')? + 1..sig_text.rfind(')')?])
+            .iter()
+            .filter(|p| p.contains("code"))
+            .filter_map(|p| p.split(':').next().map(|n| n.trim().to_string()))
+            .collect();
+        // The inferred parameters are in register order: param_1 = RCX, ...
+        let mut methods: Vec<(String, String)> = vec![]; // (param, method)
+        for (reg, off) in slots {
+            let param = format!("param_{}", reg + 1);
+            let slot = (off / 8) as usize;
+            if !code_params.contains(&param) || slot < crate::vtables::HEADER_SLOTS.len() {
+                continue;
+            }
+            methods.push((param, tr.slots.get(slot)?.clone()));
+        }
+        if methods.is_empty() {
+            return None;
+        }
+        let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+        let mut this: Option<String> = None;
+        for l in lines.iter_mut() {
+            for (p, m) in &methods {
+                let pat = format!("(*{p})(");
+                while let Some(at) = l.find(&pat) {
+                    let args_start = at + pat.len();
+                    let mut depth = 1;
+                    let mut end = None;
+                    for (k, ch) in l[args_start..].char_indices() {
+                        match ch {
+                            '(' => depth += 1,
+                            ')' => {
+                                depth -= 1;
+                                if depth == 0 {
+                                    end = Some(args_start + k);
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    let end = end?;
+                    let args = crate::rustidioms::split_args(&l[args_start..end]);
+                    let recv = args.first()?.clone();
+                    this.get_or_insert(recv.clone());
+                    *l = format!("{}{recv}.{m}({}){}", &l[..at], args[1..].join(", "), &l[end + 1..]);
+                }
+            }
+        }
+        let this = this?;
+        // Signature: drop the method parameters, type the receiver.
+        let sig_line = lines.iter().position(|l| l.starts_with("fn "))?;
+        let line = lines[sig_line].clone();
+        let open = line.find('(')?;
+        let close = line.rfind(')')?;
+        let mut others = sig.params.iter().enumerate().filter(|(i, _)| *i != dyn_index).map(|(_, p)| p);
+        let mut kept = vec![];
+        for p in crate::rustidioms::split_args(&line[open + 1..close]) {
+            let (name, ty) = p.split_once(':').map(|(a, b)| (a.trim().to_string(), b.trim().to_string())).unwrap_or((p.clone(), String::new()));
+            if methods.iter().any(|(mp, _)| *mp == name) {
+                continue;
+            }
+            if name == this {
+                kept.push(format!("{name}: &dyn {}", tr.name));
+            } else {
+                let pdb = others.next().and_then(|t| match t {
+                    crate::pdbtypes::Ty::Prim { name, .. } => Some(name.to_string()),
+                    crate::pdbtypes::Ty::Named { name, .. } => Some(crate::rusttypes::pretty(name)),
+                    _ => None,
+                });
+                kept.push(format!("{name}: {}", pdb.unwrap_or(ty)));
+            }
+        }
+        lines[sig_line] = format!("{}{}{}", &line[..=open], kept.join(", "), &line[close..]);
+        let names: Vec<String> = methods.iter().map(|(_, m)| format!("`{m}`")).collect();
+        let note = format!(
+            "// tarnish: LLVM passes {} from `dyn {}`'s vtable as separate arguments; shown as method calls",
+            names.join(" and "),
+            tr.name
+        );
+        let mut out = lines.join("\n");
+        out.push('\n');
+        Some((out, note))
+    }
+
+    /// Stripped Go: gives the engine the signature the lens worked out from
+    /// a function's body (`func main.greet(param_1 string) string`), so its
+    /// callers pass and receive whole strings and slices. Only signatures
+    /// that say more than machine words are kept.
+    fn remember_go_signature(&mut self, addr: u64, text: &str) {
+        use crate::gostd::{IntKind, Layout, Sig, Value};
+        let Some(line) = text.lines().find(|l| l.starts_with("func ")) else { return };
+        let Some(open) = line.find('(') else { return };
+        let mut depth = 0;
+        let Some(close) = line[open..].char_indices().find_map(|(i, ch)| {
+            match ch {
+                '(' => depth += 1,
+                ')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(open + i);
+                    }
+                }
+                _ => {}
+            }
+            None
+        }) else {
+            return;
+        };
+        let layout = |t: &str| -> Option<Layout> {
+            Some(match t {
+                "string" => Layout::String,
+                "bool" => Layout::Bool,
+                "float64" => Layout::Float(8),
+                "float32" => Layout::Float(4),
+                "error" | "any" => Layout::Iface,
+                "int64" | "int" | "uint64" | "uint" | "undef8" | "uintptr" => Layout::Int(8, if t.starts_with('u') { IntKind::Unsigned } else { IntKind::Signed }),
+                _ if t.starts_with("[]") => Layout::Slice,
+                _ if t.starts_with('*') => Layout::Int(8, IntKind::Pointer),
+                _ => return None,
+            })
+        };
+        let mut params = vec![];
+        for p in line[open + 1..close].split(", ").filter(|p| !p.is_empty()) {
+            let Some((n, t)) = p.split_once(' ') else { return };
+            let Some(l) = layout(t) else { return };
+            params.push(Value { name: n.to_string(), ty: t.to_string(), layout: l });
+        }
+        let ret = line[close + 1..].trim();
+        let ret = ret.strip_prefix('(').and_then(|r| r.strip_suffix(')')).unwrap_or(ret);
+        let mut results = vec![];
+        for t in ret.split(", ").filter(|t| !t.is_empty()) {
+            let Some(l) = layout(t) else { return };
+            results.push(Value { name: String::new(), ty: t.to_string(), layout: l });
+        }
+        let says_more = params.iter().chain(&results).any(|v| !matches!(v.layout, Layout::Int(..)));
+        if !says_more {
+            return;
+        }
+        let sig = Sig { params, results };
+        let b = &mut self.go_calls.0;
+        let before = b.defs.len();
+        let Some(x) = b.signature(&sig) else { return };
+        for def in b.defs[before..].lines() {
+            let _ = self.d.define_types(&format!("<types>\n{def}\n</types>"));
+        }
+        let _ = self.d.set_signature(addr, &x);
     }
 
     /// Interface method calls in a Go function (`s.Area()`): the engine sees an

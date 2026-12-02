@@ -285,3 +285,43 @@ pub fn read_after_call(after: &[Instruction], reg: Register) -> Option<u32> {
     }
     None
 }
+
+/// For a function LLVM gave extra arguments loaded from a vtable: at its
+/// first direct call site, the argument registers (0 = RCX, 1 = RDX, 2 = R8,
+/// 3 = R9; Windows x64) last set by a load `mov reg, [base + offset]` with an
+/// 8-aligned offset past the vtable header, and that offset.
+pub fn vtable_slot_args(img: &Image, callee: u64) -> Option<Vec<(usize, u64)>> {
+    if img.bits != 64 {
+        return None;
+    }
+    let regs = [Register::RCX, Register::RDX, Register::R8, Register::R9];
+    for s in img.sections.iter().filter(|s| s.exec) {
+        let ins = decode_all(64, &s.data, s.addr);
+        for (k, call) in ins.iter().enumerate() {
+            if call.flow_control() != FlowControl::Call || call.near_branch_target() != callee || call.op0_kind() != OpKind::NearBranch64 {
+                continue;
+            }
+            let mut found: Vec<(usize, u64)> = vec![];
+            let mut seen = [false; 4];
+            for prev in ins[k.saturating_sub(24)..k].iter().rev() {
+                if matches!(prev.flow_control(), FlowControl::Call | FlowControl::UnconditionalBranch | FlowControl::Return) {
+                    break;
+                }
+                let dst = prev.op0_register().full_register();
+                let Some(r) = regs.iter().position(|&x| x == dst) else { continue };
+                if seen[r] || prev.op_count() < 2 {
+                    continue;
+                }
+                seen[r] = true;
+                let is_load = matches!(prev.code(), Code::Mov_r64_rm64) && prev.op1_kind() == OpKind::Memory;
+                let off = prev.memory_displacement64();
+                if is_load && prev.memory_index() == Register::None && off.is_multiple_of(8) && (24..0x1000).contains(&off) {
+                    found.push((r, off));
+                }
+            }
+            found.sort_unstable();
+            return (!found.is_empty()).then_some(found);
+        }
+    }
+    None
+}

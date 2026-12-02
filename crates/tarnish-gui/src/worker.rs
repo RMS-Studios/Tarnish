@@ -22,6 +22,12 @@ pub enum Cmd {
     DecompileQuery(String),
     /// Disassembly (code) or bytes (data) of one section, by index.
     Listing(usize),
+    /// Patch: an address as typed (0x.., name, name+off) and the change.
+    Patch { at: String, edit: String },
+    /// What a patch would write, without writing it.
+    PreviewPatch { at: String, edit: String },
+    UndoPatch,
+    SavePatched(PathBuf),
 }
 
 pub enum Msg {
@@ -30,6 +36,23 @@ pub enum Msg {
     Decompiled(Box<Decompiled>),
     Listing(Box<Listing>),
     Failed(Failure),
+    /// The patches now in effect, after a patch or undo; `changed` is the
+    /// address range that changed (decompiles and listings there are stale).
+    Patched { patches: Vec<PatchView>, changed: Option<(u64, u64)> },
+    /// Preview for (at, edit): the address and bytes, or why it can't be done.
+    PatchPreview { at: String, edit: String, result: Result<PatchPreview, String> },
+    Saved(PathBuf),
+}
+
+/// (address, bytes there now, bytes the patch would write)
+pub type PatchPreview = (u64, Vec<u8>, Vec<u8>);
+
+#[derive(Clone)]
+pub struct PatchView {
+    pub addr: u64,
+    pub old: Vec<u8>,
+    pub new: Vec<u8>,
+    pub what: String,
 }
 
 /// Something that went wrong, with what Tarnish was doing at the time.
@@ -53,6 +76,8 @@ pub struct Loaded {
     /// Where to start: the program's own `main`, else the entry point.
     pub start: u64,
     pub has_pdb: bool,
+    /// Where "Save patched" suggests: `name.patched.exe` next to the file.
+    pub patched_path: PathBuf,
     /// "Go" or "Rust" (also for unknown languages, which get the Rust lens).
     pub lang: &'static str,
 }
@@ -169,6 +194,43 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Msg>, ctx: eframe::egui::Context) {
                 };
                 send(Msg::Listing(Box::new(listing)));
             }
+            Cmd::Patch { at, edit } => {
+                let Some(s) = session.as_mut() else { continue };
+                let r = catch(|| {
+                    let addr = s.resolve_address(&at)?;
+                    s.patch(addr, &edit)
+                });
+                match r {
+                    Ok(p) => {
+                        let changed = Some((p.addr, p.addr + p.new.len() as u64));
+                        send(Msg::Patched { patches: patch_views(s), changed });
+                    }
+                    Err(e) => fail(format!("patching {at}"), e),
+                }
+            }
+            Cmd::PreviewPatch { at, edit } => {
+                let Some(s) = session.as_mut() else { continue };
+                let result = catch(|| {
+                    let addr = s.resolve_address(&at)?;
+                    let new = s.patch_preview(addr, &edit)?;
+                    let old = s.img.read_bytes(addr, new.len()).map(<[u8]>::to_vec).unwrap_or_default();
+                    Ok((addr, old, new))
+                })
+                .map_err(|e| format!("{e:#}"));
+                send(Msg::PatchPreview { at, edit, result });
+            }
+            Cmd::UndoPatch => {
+                let Some(s) = session.as_mut() else { continue };
+                let changed = s.undo_patch().map(|p| (p.addr, p.addr + p.old.len() as u64));
+                send(Msg::Patched { patches: patch_views(s), changed });
+            }
+            Cmd::SavePatched(path) => {
+                let Some(s) = session.as_ref() else { continue };
+                match s.save_patched(&path) {
+                    Ok(()) => send(Msg::Saved(path)),
+                    Err(e) => fail(format!("saving {}", file_name(&path)), e),
+                }
+            }
         }
     }
 }
@@ -187,6 +249,10 @@ fn catch<T>(f: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T> {
             Err(anyhow::anyhow!("internal error: {msg}"))
         }
     }
+}
+
+fn patch_views(s: &Session) -> Vec<PatchView> {
+    s.patches().iter().map(|p| PatchView { addr: p.addr, old: p.old.clone(), new: p.new.clone(), what: p.what.clone() }).collect()
 }
 
 fn loaded(s: &Session, path: PathBuf) -> Loaded {
@@ -254,6 +320,7 @@ fn loaded(s: &Session, path: PathBuf) -> Loaded {
         names,
         start,
         has_pdb: s.img.pdb_path.is_some(),
+        patched_path: s.patched_path(),
         lang: if s.img.lang == tarnish::loader::SourceLang::Go { "Go" } else { "Rust" },
         path,
     }

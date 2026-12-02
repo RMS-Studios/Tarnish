@@ -211,6 +211,52 @@ pub fn itab_calls(img: &Image, f: &crate::loader::Function) -> Vec<(u64, usize)>
     out
 }
 
+/// Signatures for interface method calls worked out from the register ABI
+/// alone, for when the interface isn't known (stripped binaries): the
+/// arguments are the leading argument registers set just before the call,
+/// the results the result registers read right after it. Returns
+/// (call address, `<sig>`).
+pub fn itab_call_signatures(img: &Image, f: &crate::loader::Function) -> Vec<(u64, String)> {
+    use iced_x86::InstructionInfoFactory;
+    let sites: HashSet<u64> = itab_calls(img, f).into_iter().map(|s| s.0).collect();
+    if sites.is_empty() {
+        return vec![];
+    }
+    let Some(bytes) = function_bytes(img, f) else { return vec![] };
+    let insns = decode_all(img.bits, bytes, f.addr);
+    let floats = [Register::ZMM0, Register::ZMM1, Register::ZMM2, Register::ZMM3];
+    let mut factory = InstructionInfoFactory::new();
+    let mut out = vec![];
+    for (n, call) in insns.iter().enumerate() {
+        if !sites.contains(&call.ip()) {
+            continue;
+        }
+        // Registers written in the straight-line code before the call.
+        let mut written: HashSet<Register> = HashSet::new();
+        for prev in insns[n.saturating_sub(16)..n].iter().rev() {
+            if !matches!(prev.flow_control(), FlowControl::Next) {
+                break;
+            }
+            for r in factory.info(prev).used_registers() {
+                if matches!(r.access(), iced_x86::OpAccess::Write | iced_x86::OpAccess::ReadWrite) {
+                    written.insert(r.register().full_register());
+                }
+            }
+        }
+        let ni = INT_REGS_X86.iter().take_while(|r| written.contains(r)).count().max(1); // the receiver
+        let nf = floats.iter().take_while(|r| written.contains(r)).count();
+        let args: Vec<Arg> = (0..ni).map(Arg::Int).chain((0..nf).map(Arg::Float)).collect();
+        let after: Vec<iced_x86::Instruction> = insns[n + 1..].iter().take(12).cloned().collect();
+        let ri = INT_REGS_X86.iter().rposition(|&r| crate::disasm::read_after_call(&after, r).is_some()).map_or(0, |k| k + 1);
+        let rf = floats.iter().rposition(|&r| crate::disasm::read_after_call(&after, r).is_some()).map_or(0, |k| k + 1);
+        let res: Vec<Arg> = (0..ri).map(Arg::Int).chain((0..rf).map(Arg::Float)).collect();
+        // Nothing read after it: the result may still be used further on, so leave it open.
+        let results = (!res.is_empty()).then_some(res.as_slice());
+        out.push((call.ip(), signature(&args, results, false)));
+    }
+    out
+}
+
 fn type_of(a: Arg) -> &'static str {
     match a {
         Arg::Int(_) => "undef8",

@@ -9,6 +9,7 @@
 #include "sleigh_arch.hh"
 
 #include <algorithm>
+#include <map>
 #include <cstdlib>
 #include <cstring>
 #include <sstream>
@@ -138,13 +139,25 @@ char *dup_string(const std::string &s) {
 }
 
 bool g_library_started = false;
+
+// Known function extents (start -> end), from unwind data or symbols.
+std::map<uint8, uint8> g_function_ends;
+
+bool jump_target_ok(uintb func, uintb target) {
+  auto it = g_function_ends.find(func);
+  if (it == g_function_ends.end()) return true;
+  return target >= func && target < it->second;
+}
 std::vector<std::string> g_spec_dirs;
 
 }  // namespace
 
 extern "C" {
 
-void *tarnish_create(void) { return new Ctx(); }
+void *tarnish_create(void) {
+  g_function_ends.clear();  // one program at a time
+  return new Ctx();
+}
 
 void tarnish_destroy(void *p) {
   Ctx *ctx = (Ctx *)p;
@@ -164,6 +177,40 @@ void tarnish_add_section(void *p, uint64_t addr, const uint8_t *data, size_t len
   s.data.assign(data, data + len);
   s.readonly = readonly != 0;
   ctx->image->sections.push_back(std::move(s));
+}
+
+// Records where a function ends, so jump tables read past their real end
+// (targets outside the function) are cut short instead of derailing flow.
+void tarnish_set_function_end(void *p, uint64_t start, uint64_t end) {
+  (void)p;
+  if (end > start) g_function_ends[start] = end;
+  tarnish_jump_target_ok = jump_target_ok;
+}
+
+// Overwrites mapped bytes in place (binary patching), before or after init.
+// Returns how many bytes were written; bytes outside every section are skipped.
+size_t tarnish_write_bytes(void *p, uint64_t addr, const uint8_t *data, size_t len) {
+  Ctx *ctx = (Ctx *)p;
+  // After init the architecture owns the image (ctx->image is cleared).
+  TarnishLoadImage *img = ctx->arch != nullptr ? (TarnishLoadImage *)ctx->arch->loader : ctx->image;
+  if (img == nullptr) return 0;
+  size_t written = 0;
+  for (size_t i = 0; i < len; ++i) {
+    uint8 a = addr + i;
+    for (Section &s : img->sections) {
+      if (a >= s.addr && a < s.addr + s.data.size()) {
+        s.data[a - s.addr] = data[i];
+        ++written;
+        break;
+      }
+    }
+  }
+  // Instructions parsed before the change would otherwise be reused.
+  if (ctx->arch != nullptr && written > 0) {
+    Sleigh *sl = const_cast<Sleigh *>(dynamic_cast<const Sleigh *>(ctx->arch->translate));
+    if (sl != nullptr) sl->flushInstructions();
+  }
+  return written;
 }
 
 void tarnish_add_symbol(void *p, uint64_t addr, const char *name) {

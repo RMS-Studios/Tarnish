@@ -1,7 +1,7 @@
 //! The Tarnish window.
 
 use crate::code::{self, Kind, Span};
-use crate::worker::{self, Cmd, Failure, Listing, Loaded, Msg};
+use crate::worker::{self, Cmd, Failure, Listing, Loaded, Msg, PatchView};
 use eframe::egui::{
     self, Align, Color32, CursorIcon, FontId, Key, Layout, RichText, ScrollArea, Sense, TextEdit, TextStyle, Ui,
 };
@@ -19,8 +19,12 @@ pub struct ShotPlan {
     /// Like typing into Go To (an address or a name).
     pub goto: Option<String>,
     pub out: PathBuf,
-    /// "info", "traits" or "notes".
+    /// "info", "traits", "notes" or "patches".
     pub tab: Option<String>,
+    /// ADDRESS=CHANGE patches to make once it's open.
+    pub patches: Vec<String>,
+    /// Show the Patch dialog filled in with ADDRESS=CHANGE.
+    pub patch_dialog: Option<String>,
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -28,6 +32,34 @@ enum Tab {
     Info,
     Traits,
     Notes,
+    Patches,
+}
+
+/// What a patch would do: (address, bytes there now, bytes it would write).
+type Preview = (u64, Vec<u8>, Vec<u8>);
+
+/// The Patch dialog: an address, the change, and what it would write.
+struct PatchDialog {
+    at: String,
+    edit: String,
+    /// (at, edit) of the last preview asked for.
+    asked: (String, String),
+    preview: Option<Result<Preview, String>>,
+    focus: bool,
+}
+
+impl PatchDialog {
+    fn new(addr: u64, edit: &str) -> Self {
+        Self { at: format!("{addr:#x}"), edit: edit.into(), asked: Default::default(), preview: None, focus: true }
+    }
+}
+
+fn hex_bytes(b: &[u8]) -> String {
+    let mut s: String = b.iter().take(16).map(|x| format!("{x:02x} ")).collect();
+    if b.len() > 16 {
+        s.push('…');
+    }
+    s.trim_end().to_string()
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -97,6 +129,11 @@ pub struct App {
     update_rx: Option<Receiver<Release>>,
     /// A newer build to tell the user about (the prompt is open while set).
     update: Option<Release>,
+    /// Patches in effect on the open binary.
+    patches: Vec<PatchView>,
+    patch_dialog: Option<PatchDialog>,
+    /// Where the patched copy was last saved.
+    saved_to: Option<PathBuf>,
 }
 
 /// Checks for a newer build right away and then every 5 seconds. It stops
@@ -178,11 +215,15 @@ impl App {
             logo: load_logo(&cc.egui_ctx),
             update_rx: watch_updates(cc.egui_ctx.clone(), fake_update),
             update: None,
+            patches: vec![],
+            patch_dialog: None,
+            saved_to: None,
         };
         if let Some(t) = app.shot.as_ref().and_then(|s| s.tab.as_deref()) {
             app.tab = match t {
                 "traits" => Tab::Traits,
                 "notes" => Tab::Notes,
+                "patches" => Tab::Patches,
                 _ => Tab::Info,
             };
             if t == "sections" {
@@ -210,6 +251,9 @@ impl App {
         self.pos = 0;
         self.failure = None;
         self.filter_dirty = true;
+        self.patches.clear();
+        self.patch_dialog = None;
+        self.saved_to = None;
         let _ = self.tx.send(Cmd::Open { path, ignore_pdb: self.ignore_pdb, plain: false });
     }
 
@@ -344,6 +388,18 @@ impl App {
                     self.func_starts.sort_unstable();
                     self.loaded = Some(*l);
                     self.filter_dirty = true;
+                    if let Some(plan) = &self.shot {
+                        for p in &plan.patches {
+                            if let Some((at, edit)) = p.split_once('=') {
+                                let _ = self.tx.send(Cmd::Patch { at: at.into(), edit: edit.into() });
+                            }
+                        }
+                        if let Some((at, edit)) = plan.patch_dialog.as_deref().and_then(|p| p.split_once('=')) {
+                            let mut d = PatchDialog::new(0, edit);
+                            d.at = at.into();
+                            self.patch_dialog = Some(d);
+                        }
+                    }
                     let plan = self.shot.as_ref().map(|s| (s.select.clone(), s.goto.clone()));
                     match plan {
                         Some((_, Some(g))) => self.goto_query(&g),
@@ -361,6 +417,25 @@ impl App {
                         self.navigate(Place::Func(addr));
                     }
                 }
+                Msg::Patched { patches, changed } => {
+                    self.busy = None;
+                    self.patches = patches;
+                    self.saved_to = None;
+                    if changed.is_some() {
+                        self.after_patch(changed);
+                    }
+                }
+                Msg::PatchPreview { at, edit, result } => {
+                    if let Some(d) = self.patch_dialog.as_mut() {
+                        if d.asked == (at, edit) {
+                            d.preview = Some(result);
+                        }
+                    }
+                }
+                Msg::Saved(p) => {
+                    self.busy = None;
+                    self.saved_to = Some(p);
+                }
                 Msg::Listing(l) => {
                     self.busy = None;
                     if !l.code.is_empty() {
@@ -370,6 +445,161 @@ impl App {
                     self.scroll_pending = true;
                 }
             }
+        }
+    }
+
+    /// Bytes changed: decompiles and the listing of that section are stale.
+    fn after_patch(&mut self, changed: Option<(u64, u64)>) {
+        self.cache.clear();
+        self.rendered = None;
+        if let Some((lo, _)) = changed {
+            if let Some(i) = self.section_of(lo) {
+                self.listings.remove(&i);
+                self.listing_rows.remove(&i);
+                self.listing_requested.remove(&i);
+            }
+        }
+        // Refresh whatever is on screen.
+        match self.place {
+            Some(Place::Func(a)) => {
+                let _ = self.tx.send(Cmd::Decompile(a));
+            }
+            Some(Place::Addr(a)) => {
+                if let Some(i) = self.section_of(a) {
+                    if self.listing_requested.insert(i) {
+                        let _ = self.tx.send(Cmd::Listing(i));
+                    }
+                }
+            }
+            None => {}
+        }
+    }
+
+    fn patch_now(&mut self, addr: u64, edit: &str) {
+        let _ = self.tx.send(Cmd::Patch { at: format!("{addr:#x}"), edit: edit.into() });
+    }
+
+    fn save_patched(&mut self) {
+        let Some(l) = &self.loaded else { return };
+        if self.patches.is_empty() {
+            return;
+        }
+        let suggested = l.patched_path.clone();
+        let mut dlg = rfd::FileDialog::new().set_title("Save the patched program");
+        if let Some(dir) = suggested.parent() {
+            dlg = dlg.set_directory(dir);
+        }
+        if let Some(name) = suggested.file_name() {
+            dlg = dlg.set_file_name(name.to_string_lossy());
+        }
+        if let Some(p) = dlg.save_file() {
+            if p == l.path {
+                self.fail("saving the patched program", "Pick another name: the original file is never overwritten.");
+                return;
+            }
+            self.busy = Some("Saving…".into());
+            let _ = self.tx.send(Cmd::SavePatched(p));
+        }
+    }
+
+    /// The Patch dialog (open while `patch_dialog` is set).
+    fn patch_prompt(&mut self, ui: &mut Ui) {
+        if self.failure.is_some() || self.loaded.is_none() {
+            return;
+        }
+        let Some(d) = self.patch_dialog.as_mut() else { return };
+        // Ask the worker what the current text would write.
+        if d.asked != (d.at.clone(), d.edit.clone()) {
+            d.asked = (d.at.clone(), d.edit.clone());
+            d.preview = None;
+            if !d.edit.trim().is_empty() {
+                let _ = self.tx.send(Cmd::PreviewPatch { at: d.at.clone(), edit: d.edit.clone() });
+            }
+        }
+        let mut apply = false;
+        let mut close = false;
+        let resp = egui::Modal::new(egui::Id::unique("patch-dialog")).show(ui.ctx(), |ui| {
+            ui.set_width(520.0);
+            ui.label(RichText::new("Patch").strong().size(18.0));
+            ui.label(RichText::new("Changes are made to Tarnish's copy right away; save to write a patched file. The original is never changed.").small().weak());
+            ui.add_space(8.0);
+            egui::Grid::new("patch-fields").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
+                ui.label("Address");
+                ui.add(TextEdit::singleline(&mut d.at).font(TextStyle::Monospace).desired_width(380.0).hint_text("0x140001234, a function name, or name+0x10"));
+                ui.end_row();
+                ui.label("Change");
+                let r = ui.add(TextEdit::singleline(&mut d.edit).font(TextStyle::Monospace).desired_width(380.0).hint_text("90 90  ·  mov eax, 1; ret  ·  nop  ·  flip"));
+                if std::mem::take(&mut d.focus) {
+                    r.request_focus();
+                }
+                if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                    apply = true;
+                }
+                ui.end_row();
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Quick:").small().weak());
+                for (label, edit, tip) in [
+                    ("NOP", "nop", "Replace the instruction with no-ops"),
+                    ("Flip jump", "flip", "je ↔ jne, jl ↔ jge, …"),
+                    ("Always jump", "always", "A conditional jump that always jumps"),
+                    ("Never jump", "never", "A conditional jump that never jumps"),
+                    ("Return 0", "ret 0", "At a function's start: return 0 right away"),
+                    ("Return 1", "ret 1", "At a function's start: return 1 right away"),
+                ] {
+                    if ui.small_button(label).on_hover_text(tip).clicked() {
+                        d.edit = edit.into();
+                    }
+                }
+            });
+            ui.add_space(6.0);
+            match &d.preview {
+                None if d.edit.trim().is_empty() => {
+                    ui.label(RichText::new("Hex bytes, x86 instructions (separate several with ;), or a quick change above.").small().weak());
+                }
+                None => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(RichText::new("Working out the bytes…").small().weak());
+                    });
+                }
+                Some(Ok((addr, old, new))) => {
+                    egui::Grid::new("patch-preview").num_columns(2).spacing([10.0, 2.0]).show(ui, |ui| {
+                        ui.label(RichText::new("At").weak());
+                        ui.monospace(format!("{addr:#x}  ({} bytes)", new.len()));
+                        ui.end_row();
+                        ui.label(RichText::new("Before").weak());
+                        ui.label(RichText::new(hex_bytes(old)).monospace().color(Color32::from_gray(140)));
+                        ui.end_row();
+                        ui.label(RichText::new("After").weak());
+                        ui.label(RichText::new(hex_bytes(new)).monospace().color(ACCENT));
+                        ui.end_row();
+                    });
+                }
+                Some(Err(e)) => {
+                    ui.add(egui::Label::new(RichText::new(e).color(ERROR)).wrap());
+                }
+            }
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                let ok = matches!(d.preview, Some(Ok(_)));
+                if ui.add_enabled(ok, egui::Button::new(RichText::new("  Patch  ").strong())).clicked() {
+                    apply = true;
+                }
+                if ui.button("Cancel").clicked() {
+                    close = true;
+                }
+            });
+        });
+        let ready = matches!(d.preview, Some(Ok(_)));
+        if apply && ready {
+            let (at, edit) = (d.at.clone(), d.edit.clone());
+            let _ = self.tx.send(Cmd::Patch { at, edit });
+            self.busy = Some("Patching…".into());
+            close = true;
+        }
+        if close || resp.should_close() {
+            self.patch_dialog = None;
         }
     }
 
@@ -442,6 +672,20 @@ impl App {
             let lang = self.loaded.as_ref().map_or("Rust", |l| l.lang);
             ui.toggle_value(&mut self.lens, format!("{lang} lens"))
                 .on_hover_text(format!("On: Tarnish's {lang} view. Off: the engine's C-style output."));
+            if !self.patches.is_empty() {
+                ui.separator();
+                let n = self.patches.len();
+                if ui
+                    .button(RichText::new(format!("{n} patch{}", if n == 1 { "" } else { "es" })).color(Color32::from_rgb(230, 190, 110)))
+                    .on_hover_text("Show the patches")
+                    .clicked()
+                {
+                    self.tab = Tab::Patches;
+                }
+                if ui.button("Save patched…").on_hover_text("Write a patched copy of the program (Ctrl+S)").clicked() {
+                    self.save_patched();
+                }
+            }
             if let Some(l) = &self.loaded {
                 ui.separator();
                 ui.label(RichText::new(worker::file_name(&l.path)).monospace())
@@ -608,8 +852,13 @@ impl App {
             ui.selectable_value(&mut self.tab, Tab::Info, "Info");
             ui.selectable_value(&mut self.tab, Tab::Traits, "Traits");
             ui.selectable_value(&mut self.tab, Tab::Notes, "Notes");
+            ui.selectable_value(&mut self.tab, Tab::Patches, "Patches");
         });
         ui.separator();
+        if self.tab == Tab::Patches {
+            self.patches_tab(ui);
+            return;
+        }
         let Some(l) = &self.loaded else {
             ui.label(RichText::new("Nothing loaded").weak());
             return;
@@ -670,6 +919,7 @@ impl App {
                         });
                 }
             }
+            Tab::Patches => {}
             Tab::Notes => {
                 if l.notes.is_empty() {
                     ui.label(RichText::new("No notes").weak());
@@ -681,6 +931,78 @@ impl App {
         });
         if let Some(p) = go {
             self.navigate(p);
+        }
+    }
+
+    fn patches_tab(&mut self, ui: &mut Ui) {
+        if self.loaded.is_none() {
+            ui.label(RichText::new("Nothing loaded").weak());
+            return;
+        }
+        let mut go = None;
+        let mut undo = false;
+        let mut save = false;
+        let mut new = false;
+        ui.horizontal(|ui| {
+            if ui.button("New patch…").on_hover_text("Patch bytes or instructions at an address (Ctrl+P)").clicked() {
+                new = true;
+            }
+            if ui.add_enabled(!self.patches.is_empty(), egui::Button::new("Undo last")).clicked() {
+                undo = true;
+            }
+            if ui.add_enabled(!self.patches.is_empty(), egui::Button::new("Save patched…")).clicked() {
+                save = true;
+            }
+        });
+        if let Some(p) = &self.saved_to {
+            ui.label(RichText::new(format!("Saved to {}", p.display())).small().color(ACCENT));
+        }
+        ui.add_space(4.0);
+        if self.patches.is_empty() {
+            ui.add(
+                egui::Label::new(
+                    RichText::new("No patches yet. Right-click an instruction in the Listing to NOP it, flip a jump or patch it, or press New patch.")
+                        .weak(),
+                )
+                .wrap(),
+            );
+        }
+        ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            for (i, p) in self.patches.iter().enumerate().rev() {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("{}.", i + 1)).weak());
+                    if ui.link(RichText::new(format!("{:#x}", p.addr)).monospace()).on_hover_text("Show in the listing").clicked() {
+                        go = Some(Place::Addr(p.addr));
+                    }
+                    ui.label(RichText::new(&p.what).monospace().color(ACCENT));
+                });
+                ui.label(RichText::new(format!("   {}", hex_bytes(&p.old))).monospace().small().color(Color32::from_gray(130)));
+                ui.label(RichText::new(format!(" → {}", hex_bytes(&p.new))).monospace().small());
+                ui.add_space(4.0);
+            }
+        });
+        if undo {
+            let _ = self.tx.send(Cmd::UndoPatch);
+        }
+        if save {
+            self.save_patched();
+        }
+        if new {
+            self.open_patch_dialog(None, "");
+        }
+        if let Some(p) = go {
+            self.navigate(p);
+        }
+    }
+
+    /// Opens the Patch dialog at `addr` (default: what's on screen).
+    fn open_patch_dialog(&mut self, addr: Option<u64>, edit: &str) {
+        let addr = addr.or(match self.place {
+            Some(Place::Func(a)) | Some(Place::Addr(a)) => Some(a),
+            None => None,
+        });
+        if let Some(a) = addr {
+            self.patch_dialog = Some(PatchDialog::new(a, edit));
         }
     }
 
@@ -752,6 +1074,7 @@ impl App {
             self.rendered = Some((addr, self.lens, code::highlight(&text, &names)));
         }
 
+        let mut patch_here = false;
         ui.horizontal(|ui| {
             ui.label(RichText::new(&d.name).monospace().strong().size(15.0));
             ui.label(RichText::new(format!("{addr:#x}")).monospace().weak());
@@ -759,9 +1082,16 @@ impl App {
                 if ui.button("Copy").on_hover_text("Copy this function's code").clicked() {
                     ui.ctx().copy_text(text.clone());
                 }
+                if ui.button("Patch…").on_hover_text("Patch this function, e.g. make it return a value (Ctrl+P)").clicked() {
+                    patch_here = true;
+                }
             });
         });
         ui.separator();
+        if patch_here {
+            self.open_patch_dialog(Some(addr), "ret 0");
+            return;
+        }
 
         let Some((_, _, lines)) = &self.rendered else { return };
         let font = FontId::monospace(13.5);
@@ -825,6 +1155,9 @@ impl App {
         let stride = row_h + ui.spacing().item_spacing.y;
         let scroll_to = |row: usize, ui: &Ui| -> f32 { (row as f32 * stride - ui.available_height() * 0.3).max(0.0) };
         let mut go: Option<Place> = None;
+        // From a right-click menu: patch right away, or open the dialog.
+        let mut quick: Option<(u64, &'static str)> = None;
+        let mut dialog: Option<(u64, &'static str)> = None;
 
         if sec.exec {
             let Some(rows) = self.listing_rows.get(&si) else { return };
@@ -842,7 +1175,7 @@ impl App {
             }
             area.show_rows(ui, row_h, rows.rows.len(), |ui, range| {
                 for r in range {
-                    ui.horizontal(|ui| {
+                    let row = ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
                         match rows.rows[r] {
                             Row::Label(a) => {
@@ -893,6 +1226,61 @@ impl App {
                             }
                         }
                     });
+                    let row = row.response.interact(Sense::click());
+                    match rows.rows[r] {
+                        Row::Label(a) => {
+                            row.context_menu(|ui| {
+                                if ui.button("Return 0 right away").clicked() {
+                                    quick = Some((a, "ret 0"));
+                                    ui.close();
+                                }
+                                if ui.button("Return 1 right away").clicked() {
+                                    quick = Some((a, "ret 1"));
+                                    ui.close();
+                                }
+                                if ui.button("Patch…").clicked() {
+                                    dialog = Some((a, ""));
+                                    ui.close();
+                                }
+                            });
+                        }
+                        Row::Ins(i) => {
+                            let line = &lst.code[i];
+                            let a = line.addr;
+                            let mnem = line.text.split_whitespace().next().unwrap_or("");
+                            let cond = mnem.starts_with('j') && mnem != "jmp";
+                            row.context_menu(|ui| {
+                                ui.label(RichText::new(format!("{a:#x}  {}", line.text.split_whitespace().collect::<Vec<_>>().join(" "))).monospace().small().weak());
+                                ui.separator();
+                                if ui.button("Patch…").clicked() {
+                                    dialog = Some((a, ""));
+                                    ui.close();
+                                }
+                                if ui.button("NOP this instruction").clicked() {
+                                    quick = Some((a, "nop"));
+                                    ui.close();
+                                }
+                                if cond {
+                                    if ui.button("Flip the condition").on_hover_text("je ↔ jne, jl ↔ jge, …").clicked() {
+                                        quick = Some((a, "flip"));
+                                        ui.close();
+                                    }
+                                    if ui.button("Always jump").clicked() {
+                                        quick = Some((a, "always"));
+                                        ui.close();
+                                    }
+                                    if ui.button("Never jump").clicked() {
+                                        quick = Some((a, "never"));
+                                        ui.close();
+                                    }
+                                }
+                                if ui.button("Copy address").clicked() {
+                                    ui.ctx().copy_text(format!("{a:#x}"));
+                                    ui.close();
+                                }
+                            });
+                        }
+                    }
                 }
             });
         } else {
@@ -909,7 +1297,7 @@ impl App {
                     let chunk = &data[off..(off + 16).min(data.len())];
                     let row_addr = sec.addr + off as u64;
                     let here = at >= row_addr && at < row_addr + 16;
-                    ui.horizontal(|ui| {
+                    let row = ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
                         ui.label(
                             RichText::new(format!("  {:0w$x}  ", row_addr, w = if sec.addr > 0xffff_ffff { 12 } else { 8 }))
@@ -928,8 +1316,25 @@ impl App {
                             chunk.iter().map(|&b| if (0x20..0x7f).contains(&b) { b as char } else { '·' }).collect();
                         ui.label(RichText::new(ascii).font(font.clone()).color(color(Kind::Str)));
                     });
+                    let p = if here { at } else { row_addr };
+                    row.response.interact(Sense::click()).context_menu(|ui| {
+                        if ui.button(format!("Patch bytes at {p:#x}…")).clicked() {
+                            dialog = Some((p, ""));
+                            ui.close();
+                        }
+                        if ui.button("Copy address").clicked() {
+                            ui.ctx().copy_text(format!("{p:#x}"));
+                            ui.close();
+                        }
+                    });
                 }
             });
+        }
+        if let Some((a, e)) = quick {
+            self.patch_now(a, e);
+        }
+        if let Some((a, e)) = dialog {
+            self.patch_dialog = Some(PatchDialog::new(a, e));
         }
         if let Some(p) = go {
             self.navigate(p);
@@ -939,6 +1344,22 @@ impl App {
     fn shortcuts(&mut self, ui: &mut Ui) {
         // Plain `G` (like Ghidra) only when no text box has the keyboard.
         let typing = ui.ctx().egui_wants_keyboard_input();
+        let (patch, save, undo) = ui.input(|i| {
+            (
+                i.modifiers.command && i.key_pressed(Key::P),
+                i.modifiers.command && i.key_pressed(Key::S),
+                i.modifiers.command && i.key_pressed(Key::Z) && !typing,
+            )
+        });
+        if patch && self.loaded.is_some() && self.patch_dialog.is_none() {
+            self.open_patch_dialog(None, "");
+        }
+        if save {
+            self.save_patched();
+        }
+        if undo && !self.patches.is_empty() {
+            let _ = self.tx.send(Cmd::UndoPatch);
+        }
         let (open, back, fwd, goto, dropped) = ui.input(|i| {
             (
                 i.modifiers.command && i.key_pressed(Key::O),
@@ -1097,6 +1518,7 @@ impl eframe::App for App {
         egui::CentralPanel::default_margins().show(ui, |ui| self.center(ui));
 
         self.error_prompt(ui);
+        self.patch_prompt(ui);
         self.update_prompt(ui);
         self.screenshot(ui);
     }

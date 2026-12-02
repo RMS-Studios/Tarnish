@@ -295,8 +295,7 @@ pub fn format_calls(lines: Vec<String>, read: impl Fn(u64, usize) -> Option<Vec<
 }
 
 fn is_decl(l: &str) -> bool {
-    static DECL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^  [A-Za-z_&\[(][^=;()]*?[ *]\w+;$").unwrap());
-    DECL.is_match(l)
+    crate::rustidioms::is_decl(l)
 }
 
 /// Declarations whose variable no longer appears anywhere else.

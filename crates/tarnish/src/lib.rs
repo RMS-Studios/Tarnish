@@ -15,6 +15,7 @@ pub mod gostd;
 pub mod gotidy;
 pub mod gotypes;
 pub mod loader;
+pub mod patch;
 pub mod pdbtypes;
 pub mod rdata;
 pub mod rustfmt;

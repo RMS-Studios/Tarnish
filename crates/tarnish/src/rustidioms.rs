@@ -137,6 +137,11 @@ pub fn drop_noreturn_notes(lines: Vec<String>, is_panic: impl Fn(&str) -> bool) 
     out
 }
 
+/// Arguments of a call (or parameters of a signature), split at top-level commas.
+pub(crate) fn split_args(s: &str) -> Vec<String> {
+    split_top(s)
+}
+
 fn split_top(s: &str) -> Vec<String> {
     let (mut out, mut cur, mut depth, mut in_str, mut prev) = (vec![], String::new(), 0i32, false, '\0');
     for c in s.chars() {
@@ -244,9 +249,11 @@ pub fn std_plumbing(lines: Vec<String>) -> Vec<String> {
     err_propagation(lines)
 }
 
-fn is_decl(l: &str) -> bool {
-    static DECL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^  [A-Za-z_&\[(][^=;()]*?[ *]\w+;$").unwrap());
-    DECL.is_match(l)
+/// A local declaration at the top of a body: `  Type name;`.
+pub(crate) fn is_decl(l: &str) -> bool {
+    static DECL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^  [A-Za-z_&\[(][^=;()]*?[ *][A-Za-z_]\w*;$").unwrap());
+    const KEYWORDS: [&str; 6] = ["return ", "goto ", "break", "continue", "do ", "else"];
+    DECL.is_match(l) && !KEYWORDS.iter().any(|k| l.trim_start().starts_with(k))
 }
 
 /// `__ret->len = A; __ret->buf.inner.cap.0 = B; __ret->buf.inner.ptr.pointer = C;`
