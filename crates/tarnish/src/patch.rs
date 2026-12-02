@@ -6,20 +6,35 @@
 //! zero-filled memory (`.bss`, the tail of a section) has nowhere to go.
 //!
 //! An edit is one of:
-//! - hex bytes: `90 90`, `e8 00 00 00 00`, `c3`
-//! - an instruction (a small x86 assembler): `nop`, `ret`, `int3`,
+//! - hex bytes: `90 90`, `e8 00 00 00 00`, `c3` (written exactly there)
+//! - instructions (a small x86 assembler): `nop`, `ret`, `int3`,
 //!   `jmp 0x140001234`, `call 0x...`, `je 0x...` (any `jcc`),
-//!   `mov eax, 1`, `xor eax, eax`, `push 5`, several joined by `;`
+//!   `mov eax, 1`, `xor eax, eax`, `push 5`, several joined by `;`. They
+//!   replace the instruction at the address
 //! - a shortcut on the instruction already there: `nop` an instruction
 //!   (filled to its length), `flip` a conditional jump (`je` <-> `jne`),
 //!   `always` (a conditional jump that always jumps), `never` (one that
 //!   never does), `ret N` at a function's start (return N right away)
+//! - `insert: CODE` runs CODE just before the instruction at the address,
+//!   keeping it; `replace: CODE` replaces that instruction with CODE
 //!
 //! A replacement shorter than the instructions it overwrites is padded with
 //! `nop`s to the end of the last one, so the listing stays in step.
+//!
+//! ## Longer code: the code cave
+//!
+//! Code that doesn't fit where it goes can't make a section longer (every
+//! address after it would move), so it goes in a *code cave*: a new
+//! executable section (PE) or segment (ELF, by turning the `PT_NOTE` segment
+//! into a loadable one) added at the end of the file. The patched spot
+//! becomes `jmp cave`; the cave runs the new code, then the original
+//! instructions the `jmp` covered (re-encoded for their new address, so
+//! their jumps and RIP-relative operands still reach the same places), then
+//! jumps back to the next instruction.
 
 use anyhow::{anyhow, bail, Context, Result};
-use iced_x86::{Code, Decoder, DecoderOptions, Encoder, FlowControl, Instruction, Register};
+use iced_x86::{BlockEncoder, BlockEncoderOptions, Code, Decoder, DecoderOptions, Encoder, FlowControl, Instruction, InstructionBlock, OpKind, Register};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// One change, in the order made.
@@ -30,6 +45,52 @@ pub struct Patch {
     pub new: Vec<u8>,
     /// What was asked for, e.g. `flip` or `mov eax, 1`.
     pub what: String,
+    /// The changes one edit made share a group; undo takes back a group.
+    pub group: u32,
+}
+
+/// What an edit will write, worked out before writing it.
+#[derive(Debug, Clone)]
+pub struct Plan {
+    /// (address, bytes) in the order to write.
+    pub writes: Vec<(u64, Vec<u8>)>,
+    /// Said when the code goes through the code cave.
+    pub note: Option<String>,
+    uses_cave: bool,
+}
+
+/// Size of the code cave (file and memory).
+pub const CAVE_SIZE: usize = 0x10000;
+/// Name of the cave's PE section.
+pub const CAVE_NAME: &str = ".tarnish";
+
+/// Where the code cave goes in the file.
+#[derive(Debug, Clone)]
+enum CaveLayout {
+    Pe {
+        /// File offset of the new section header.
+        header_at: usize,
+        rva: u32,
+        raw_off: usize,
+        size_of_image: u32,
+        /// File length to keep: an Authenticode signature at the end is
+        /// dropped (patching breaks it anyway, and it would sit in the way).
+        keep_len: usize,
+        security_dir: Option<usize>,
+    },
+    Elf {
+        /// File offset of the `PT_NOTE` program header taken over.
+        phdr_at: usize,
+        off: usize,
+    },
+}
+
+/// The code cave, once an edit needed it.
+#[derive(Debug, Clone)]
+pub struct Cave {
+    pub addr: u64,
+    pub data: Vec<u8>,
+    layout: CaveLayout,
 }
 
 /// A file mapping: `len` bytes at virtual `addr` come from file offset `off`.
@@ -38,6 +99,7 @@ struct Mapping {
     addr: u64,
     off: usize,
     len: usize,
+    exec: bool,
 }
 
 /// The program's file bytes with patches applied.
@@ -48,6 +110,11 @@ pub struct Patcher {
     bits: u32,
     pe_checksum: Option<usize>,
     pub patches: Vec<Patch>,
+    pub cave: Option<Cave>,
+    next_group: u32,
+    /// Every direct jump/call target in the code, for checking that a
+    /// detour doesn't cover an instruction something jumps to.
+    targets: Option<HashSet<u64>>,
 }
 
 impl Patcher {
@@ -65,7 +132,8 @@ impl Patcher {
                 bits = if pe.is_64 { 64 } else { 32 };
                 for s in &pe.sections {
                     let len = (s.size_of_raw_data as usize).min(if s.virtual_size == 0 { usize::MAX } else { s.virtual_size as usize });
-                    map.push(Mapping { addr: pe.image_base as u64 + s.virtual_address as u64, off: s.pointer_to_raw_data as usize, len });
+                    let exec = s.characteristics & 0x2000_0000 != 0;
+                    map.push(Mapping { addr: pe.image_base as u64 + s.virtual_address as u64, off: s.pointer_to_raw_data as usize, len, exec });
                 }
                 // CheckSum sits 64 bytes into the optional header.
                 let pe_off = u32::from_le_bytes(bytes.get(0x3c..0x40).context("short PE")?.try_into()?) as usize;
@@ -75,7 +143,7 @@ impl Patcher {
                 bits = if elf.is_64 { 64 } else { 32 };
                 for ph in &elf.program_headers {
                     if ph.p_type == goblin::elf::program_header::PT_LOAD && ph.p_filesz > 0 {
-                        map.push(Mapping { addr: ph.p_vaddr, off: ph.p_offset as usize, len: ph.p_filesz as usize });
+                        map.push(Mapping { addr: ph.p_vaddr, off: ph.p_offset as usize, len: ph.p_filesz as usize, exec: ph.p_flags & 1 != 0 });
                     }
                 }
             }
@@ -85,7 +153,7 @@ impl Patcher {
         for m in &mut map {
             m.len = m.len.min(bytes.len() - m.off);
         }
-        Ok(Self { path: path.to_path_buf(), bytes, map, bits, pe_checksum, patches: vec![] })
+        Ok(Self { path: path.to_path_buf(), bytes, map, bits, pe_checksum, patches: vec![], cave: None, next_group: 0, targets: None })
     }
 
     /// File offset of `len` bytes at `addr`, if they're all in the file.
@@ -102,31 +170,85 @@ impl Patcher {
         Ok(m.off + start)
     }
 
+    fn in_cave(&self, addr: u64, len: usize) -> Option<usize> {
+        let c = self.cave.as_ref()?;
+        (addr >= c.addr && addr + len as u64 <= c.addr + c.data.len() as u64).then(|| (addr - c.addr) as usize)
+    }
+
     /// Current bytes (patches applied) at `addr`.
     pub fn read(&self, addr: u64, len: usize) -> Result<&[u8]> {
+        if let Some(o) = self.in_cave(addr, len) {
+            return Ok(&self.cave.as_ref().unwrap().data[o..o + len]);
+        }
         let o = self.offset(addr, len)?;
         Ok(&self.bytes[o..o + len])
     }
 
-    /// Writes `new` at `addr` and records it.
+    fn slot(&mut self, addr: u64, len: usize) -> Result<&mut [u8]> {
+        if let Some(o) = self.in_cave(addr, len) {
+            return Ok(&mut self.cave.as_mut().unwrap().data[o..o + len]);
+        }
+        let o = self.offset(addr, len)?;
+        Ok(&mut self.bytes[o..o + len])
+    }
+
+    /// Writes `new` at `addr` as its own edit and records it.
     pub fn write(&mut self, addr: u64, new: Vec<u8>, what: &str) -> Result<&Patch> {
-        let o = self.offset(addr, new.len())?;
-        let old = self.bytes[o..o + new.len()].to_vec();
-        self.bytes[o..o + new.len()].copy_from_slice(&new);
-        self.patches.push(Patch { addr, old, new, what: what.to_string() });
+        let g = self.next_group;
+        self.next_group += 1;
+        self.write_in(addr, new, what, g)
+    }
+
+    fn write_in(&mut self, addr: u64, new: Vec<u8>, what: &str, group: u32) -> Result<&Patch> {
+        let slot = self.slot(addr, new.len())?;
+        let old = slot.to_vec();
+        slot.copy_from_slice(&new);
+        self.patches.push(Patch { addr, old, new, what: what.to_string(), group });
         Ok(self.patches.last().unwrap())
     }
 
-    /// Takes back the latest patch; returns it so callers can restore `old`.
-    pub fn undo(&mut self) -> Option<Patch> {
-        let p = self.patches.pop()?;
-        if let Ok(o) = self.offset(p.addr, p.old.len()) {
-            self.bytes[o..o + p.old.len()].copy_from_slice(&p.old);
+    /// Takes back the latest edit (every change it made); returns them, last
+    /// first, so callers can restore `old`.
+    pub fn undo(&mut self) -> Vec<Patch> {
+        let Some(g) = self.patches.last().map(|p| p.group) else { return vec![] };
+        let mut out = vec![];
+        while self.patches.last().is_some_and(|p| p.group == g) {
+            let p = self.patches.pop().unwrap();
+            if let Ok(slot) = self.slot(p.addr, p.old.len()) {
+                slot.copy_from_slice(&p.old);
+            }
+            out.push(p);
         }
-        Some(p)
+        out
     }
 
-    /// Works out the bytes for an edit at `addr` (see the module docs).
+    /// Works out what an edit at `addr` writes (see the module docs).
+    pub fn plan(&mut self, addr: u64, edit: &str) -> Result<Plan> {
+        let edit = edit.trim();
+        let lower = edit.to_ascii_lowercase();
+        if let Some(code) = lower.strip_prefix("insert:").map(|_| edit[7..].trim()) {
+            return self.plan_detour(addr, code, true);
+        }
+        if let Some(code) = lower.strip_prefix("replace:").map(|_| edit[8..].trim()) {
+            return self.plan_detour(addr, code, false);
+        }
+        let shortcut = matches!(lower.as_str(), "" | "nop" | "nop instruction" | "flip" | "always" | "always jump" | "never" | "never jump")
+            || lower.starts_with("ret ")
+            || lower.starts_with("return ");
+        if !shortcut && parse_hex_bytes(edit).is_none() {
+            // Instructions replace the one at `addr`; too long, and they go
+            // through the cave.
+            let code = assemble(edit, addr, self.bits)?;
+            let here = self.instruction_at(addr)?.len();
+            if code.len() > here {
+                return self.plan_detour(addr, edit, false);
+            }
+        }
+        let bytes = self.assemble_at(addr, edit)?;
+        Ok(Plan { writes: vec![(addr, bytes)], note: None, uses_cave: false })
+    }
+
+    /// Works out the bytes for an edit at `addr` that fits there.
     pub fn assemble_at(&self, addr: u64, edit: &str) -> Result<Vec<u8>> {
         let edit = edit.trim();
         let lower = edit.to_ascii_lowercase();
@@ -160,16 +282,254 @@ impl Patcher {
         self.pad_to_instruction(addr, bytes)
     }
 
-    /// Assembles `edit` and writes it at `addr`.
-    pub fn apply(&mut self, addr: u64, edit: &str) -> Result<&Patch> {
-        let bytes = self.assemble_at(addr, edit)?;
-        self.write(addr, bytes, edit.trim())
+    /// Plans an edit, makes the cave if it needs one, and writes it.
+    pub fn apply(&mut self, addr: u64, edit: &str) -> Result<Vec<Patch>> {
+        let plan = self.plan(addr, edit)?;
+        if plan.uses_cave {
+            self.make_cave()?;
+        }
+        let g = self.next_group;
+        self.next_group += 1;
+        let what = edit.trim().to_string();
+        let mut out = vec![];
+        for (k, (a, b)) in plan.writes.into_iter().enumerate() {
+            let w = if plan.uses_cave && k == 0 { format!("{what} (code cave)") } else { what.clone() };
+            out.push(self.write_in(a, b, &w, g)?.clone());
+        }
+        Ok(out)
     }
 
-    /// The patched file, with the PE checksum brought up to date when the
-    /// original had one (drivers and some loaders check it).
+    // --- the code cave ---------------------------------------------------------
+
+    /// Where the cave goes; works it out from the headers without changing
+    /// anything.
+    fn cave_layout(&self) -> Result<(u64, CaveLayout)> {
+        let b = &self.bytes;
+        let u16_at = |o: usize| -> Result<u16> { Ok(u16::from_le_bytes(b.get(o..o + 2).context("short header")?.try_into()?)) };
+        let u32_at = |o: usize| -> Result<u32> { Ok(u32::from_le_bytes(b.get(o..o + 4).context("short header")?.try_into()?)) };
+        let u64_at = |o: usize| -> Result<u64> { Ok(u64::from_le_bytes(b.get(o..o + 8).context("short header")?.try_into()?)) };
+        let align = |v: u64, a: u64| v.div_ceil(a.max(1)) * a.max(1);
+        if b.starts_with(b"MZ") {
+            let pe = u32_at(0x3c)? as usize;
+            let nsec = u16_at(pe + 6)? as usize;
+            let opt_size = u16_at(pe + 20)? as usize;
+            let opt = pe + 24;
+            let pe32plus = u16_at(opt)? == 0x20b;
+            let sect_align = u32_at(opt + 32)? as u64;
+            let file_align = u32_at(opt + 36)? as u64;
+            let size_of_headers = u32_at(opt + 60)? as usize;
+            let image_base = if pe32plus { u64_at(opt + 24)? } else { u32_at(opt + 28)? as u64 };
+            let table = opt + opt_size;
+            let header_at = table + 40 * nsec;
+            let mut first_raw = size_of_headers;
+            let mut end_rva = 0u64;
+            for k in 0..nsec {
+                let h = table + 40 * k;
+                let vsize = u32_at(h + 8)? as u64;
+                let rva = u32_at(h + 12)? as u64;
+                let raw_size = u32_at(h + 16)? as u64;
+                let raw = u32_at(h + 20)? as usize;
+                if raw_size > 0 && raw > 0 {
+                    first_raw = first_raw.min(raw);
+                }
+                end_rva = end_rva.max(rva + vsize.max(raw_size));
+            }
+            if header_at + 40 > first_raw.min(size_of_headers) || b[header_at..header_at + 40].iter().any(|&x| x != 0) {
+                bail!("there's no room in this file's headers for another section, so it can't get a code cave");
+            }
+            // Data directory 4 (certificates) holds a file offset.
+            let dirs = opt + if pe32plus { 112 } else { 96 };
+            let sec_dir = dirs + 4 * 8;
+            let (cert_off, cert_len) = (u32_at(sec_dir)? as usize, u32_at(sec_dir + 4)? as usize);
+            let signed = cert_len > 0 && cert_off + cert_len == b.len();
+            let keep_len = if signed { cert_off } else { b.len() };
+            let rva = align(end_rva, sect_align) as u32;
+            let raw_off = align(keep_len as u64, file_align) as usize;
+            let size_of_image = align(rva as u64 + CAVE_SIZE as u64, sect_align) as u32;
+            let layout = CaveLayout::Pe { header_at, rva, raw_off, size_of_image, keep_len, security_dir: signed.then_some(sec_dir) };
+            return Ok((image_base + rva as u64, layout));
+        }
+        if b.starts_with(b"\x7fELF") {
+            let is64 = b[4] == 2;
+            let (phoff, phentsize, phnum) = if is64 {
+                (u64_at(0x20)? as usize, u16_at(0x36)? as usize, u16_at(0x38)? as usize)
+            } else {
+                (u32_at(0x1c)? as usize, u16_at(0x2a)? as usize, u16_at(0x2c)? as usize)
+            };
+            let mut note = None;
+            let mut end = 0u64;
+            for k in 0..phnum {
+                let h = phoff + k * phentsize;
+                let ty = u32_at(h)?;
+                let (vaddr, memsz) = if is64 { (u64_at(h + 16)?, u64_at(h + 40)?) } else { (u32_at(h + 8)? as u64, u32_at(h + 20)? as u64) };
+                if ty == 1 {
+                    end = end.max(vaddr + memsz);
+                }
+                if ty == 4 && note.is_none() {
+                    note = Some(h);
+                }
+            }
+            let phdr_at = note.ok_or_else(|| anyhow!("this ELF file has no PT_NOTE segment to turn into a code cave"))?;
+            let off = align(b.len() as u64, 0x1000) as usize;
+            let vaddr = align(end, 0x1000) + 0x1000; // a guard page after the last segment
+            return Ok((vaddr, CaveLayout::Elf { phdr_at, off }));
+        }
+        bail!("unknown file format")
+    }
+
+    fn make_cave(&mut self) -> Result<()> {
+        if self.cave.is_none() {
+            let (addr, layout) = self.cave_layout()?;
+            self.cave = Some(Cave { addr, data: vec![0xcc; CAVE_SIZE], layout });
+        }
+        Ok(())
+    }
+
+    /// The next free spot in the cave (16-aligned), whether or not it exists yet.
+    fn cave_next(&self) -> Result<u64> {
+        let base = match &self.cave {
+            Some(c) => c.addr,
+            None => self.cave_layout()?.0,
+        };
+        let used = self
+            .patches
+            .iter()
+            .filter(|p| p.addr >= base && p.addr < base + CAVE_SIZE as u64)
+            .map(|p| p.addr + p.new.len() as u64 - base)
+            .max()
+            .unwrap_or(0);
+        Ok(base + used.div_ceil(16) * 16)
+    }
+
+    fn branch_targets(&mut self) -> &HashSet<u64> {
+        if self.targets.is_none() {
+            let mut t = HashSet::new();
+            for m in self.map.iter().filter(|m| m.exec) {
+                let mut d = Decoder::with_ip(self.bits, &self.bytes[m.off..m.off + m.len], m.addr, DecoderOptions::NONE);
+                let mut ins = Instruction::default();
+                while d.can_decode() {
+                    d.decode_out(&mut ins);
+                    if matches!(ins.op0_kind(), OpKind::NearBranch16 | OpKind::NearBranch32 | OpKind::NearBranch64) {
+                        t.insert(ins.near_branch_target());
+                    }
+                }
+            }
+            self.targets = Some(t);
+        }
+        self.targets.as_ref().unwrap()
+    }
+
+    /// `jmp cave` at `addr`; in the cave, `code` (assembled there), then the
+    /// instructions the jump covers (all of them with `keep`, else all but
+    /// the first, which `code` replaces), then a jump back.
+    fn plan_detour(&mut self, addr: u64, code: &str, keep: bool) -> Result<Plan> {
+        if !matches!(self.bits, 32 | 64) {
+            bail!("code caves need 32- or 64-bit x86");
+        }
+        // The instructions a 5-byte `jmp rel32` covers.
+        let mut stolen = vec![];
+        let mut len = 0usize;
+        while len < 5 {
+            let ins = self.instruction_at(addr + len as u64)?;
+            len += ins.len();
+            stolen.push(ins);
+        }
+        let end = addr + len as u64;
+        if let Some(t) = self.branch_targets().iter().copied().filter(|&t| t > addr && t < end).min() {
+            bail!(
+                "a jump elsewhere lands at {t:#x}, inside the {len} bytes the jump to the code cave needs here; \
+                 patch at {t:#x} instead, or use hex bytes"
+            );
+        }
+        let at = self.cave_next()?;
+        let user = if code.is_empty() { vec![] } else { assemble(code, at, self.bits)? };
+        let moved: Vec<Instruction> = if keep { stolen.clone() } else { stolen[1..].to_vec() };
+        let moved_at = at + user.len() as u64;
+        let relocated = if moved.is_empty() {
+            vec![]
+        } else {
+            BlockEncoder::encode(self.bits, InstructionBlock::new(&moved, moved_at), BlockEncoderOptions::NONE)
+                .map_err(|e| anyhow!("can't move the original instructions into the cave: {e}"))?
+                .code_buffer
+        };
+        let back_at = moved_at + relocated.len() as u64;
+        let back = encode(Instruction::with_branch(near_jmp(self.bits), end)?, back_at, self.bits)?;
+        let mut cave = user.clone();
+        cave.extend(&relocated);
+        cave.extend(&back);
+        let base = self.cave.as_ref().map(|c| c.addr).unwrap_or(at);
+        if (back_at + back.len() as u64) > base + CAVE_SIZE as u64 {
+            bail!("the code cave is full ({} KiB)", CAVE_SIZE / 1024);
+        }
+        let mut site = encode(Instruction::with_branch(near_jmp(self.bits), at)?, addr, self.bits)?;
+        site.resize(len, 0x90);
+        let note = if keep {
+            format!("runs {} bytes from the code cave at {at:#x} before the instruction here, then carries on", user.len())
+        } else {
+            format!(
+                "{} bytes don't fit in the {}-byte instruction here: they run from the code cave at {at:#x}, then jump back to {end:#x}",
+                user.len(),
+                stolen[0].len()
+            )
+        };
+        Ok(Plan { writes: vec![(at, cave), (addr, site)], note: Some(note), uses_cave: true })
+    }
+
+    /// The patched file, with the cave added if any edit uses it and the PE
+    /// checksum brought up to date when the original had one.
     pub fn patched_bytes(&self) -> Vec<u8> {
         let mut out = self.bytes.clone();
+        let cave_used = self.cave.as_ref().filter(|c| self.patches.iter().any(|p| p.addr >= c.addr && p.addr < c.addr + c.data.len() as u64));
+        if let Some(c) = cave_used {
+            match &c.layout {
+                CaveLayout::Pe { header_at, rva, raw_off, size_of_image, keep_len, security_dir } => {
+                    out.truncate(*keep_len);
+                    out.resize(*raw_off, 0);
+                    out.extend(&c.data);
+                    let mut h = [0u8; 40];
+                    h[..CAVE_NAME.len()].copy_from_slice(CAVE_NAME.as_bytes());
+                    h[8..12].copy_from_slice(&(CAVE_SIZE as u32).to_le_bytes());
+                    h[12..16].copy_from_slice(&rva.to_le_bytes());
+                    h[16..20].copy_from_slice(&(CAVE_SIZE as u32).to_le_bytes());
+                    h[20..24].copy_from_slice(&(*raw_off as u32).to_le_bytes());
+                    h[36..40].copy_from_slice(&0x6000_0020u32.to_le_bytes()); // code, execute, read
+                    out[*header_at..header_at + 40].copy_from_slice(&h);
+                    let pe = u32::from_le_bytes(out[0x3c..0x40].try_into().unwrap()) as usize;
+                    let n = u16::from_le_bytes(out[pe + 6..pe + 8].try_into().unwrap()) + 1;
+                    out[pe + 6..pe + 8].copy_from_slice(&n.to_le_bytes());
+                    out[pe + 24 + 56..pe + 24 + 60].copy_from_slice(&size_of_image.to_le_bytes());
+                    if let Some(d) = security_dir {
+                        out[*d..d + 8].fill(0);
+                    }
+                }
+                CaveLayout::Elf { phdr_at, off } => {
+                    out.resize(*off, 0);
+                    out.extend(&c.data);
+                    let h = *phdr_at;
+                    let size = CAVE_SIZE as u64;
+                    if out[4] == 2 {
+                        out[h..h + 4].copy_from_slice(&1u32.to_le_bytes()); // PT_LOAD
+                        out[h + 4..h + 8].copy_from_slice(&5u32.to_le_bytes()); // R+X
+                        out[h + 8..h + 16].copy_from_slice(&(*off as u64).to_le_bytes());
+                        out[h + 16..h + 24].copy_from_slice(&c.addr.to_le_bytes());
+                        out[h + 24..h + 32].copy_from_slice(&c.addr.to_le_bytes());
+                        out[h + 32..h + 40].copy_from_slice(&size.to_le_bytes());
+                        out[h + 40..h + 48].copy_from_slice(&size.to_le_bytes());
+                        out[h + 48..h + 56].copy_from_slice(&0x1000u64.to_le_bytes());
+                    } else {
+                        out[h..h + 4].copy_from_slice(&1u32.to_le_bytes());
+                        out[h + 4..h + 8].copy_from_slice(&(*off as u32).to_le_bytes());
+                        out[h + 8..h + 12].copy_from_slice(&(c.addr as u32).to_le_bytes());
+                        out[h + 12..h + 16].copy_from_slice(&(c.addr as u32).to_le_bytes());
+                        out[h + 16..h + 20].copy_from_slice(&(size as u32).to_le_bytes());
+                        out[h + 20..h + 24].copy_from_slice(&(size as u32).to_le_bytes());
+                        out[h + 24..h + 28].copy_from_slice(&5u32.to_le_bytes());
+                        out[h + 28..h + 32].copy_from_slice(&0x1000u32.to_le_bytes());
+                    }
+                    sort_elf_loads(&mut out, h);
+                }
+            }
+        }
         if let Some(at) = self.pe_checksum {
             if out.get(at..at + 4).is_some_and(|c| c != [0, 0, 0, 0]) {
                 let sum = pe_checksum(&out, at);
@@ -227,6 +587,27 @@ impl Patcher {
             bytes.resize((at - addr) as usize, 0x90);
         }
         Ok(bytes)
+    }
+}
+
+/// Program headers must list `PT_LOAD`s in address order (Linux sizes a
+/// position-independent program from the first and last one), so the cave's
+/// entry at `moved` goes right after the last other `PT_LOAD`.
+fn sort_elf_loads(b: &mut [u8], moved: usize) {
+    let is64 = b[4] == 2;
+    let rd16 = |b: &[u8], o: usize| u16::from_le_bytes([b[o], b[o + 1]]) as usize;
+    let (phoff, size, n) = if is64 {
+        (u64::from_le_bytes(b[0x20..0x28].try_into().unwrap()) as usize, rd16(b, 0x36), rd16(b, 0x38))
+    } else {
+        (u32::from_le_bytes(b[0x1c..0x20].try_into().unwrap()) as usize, rd16(b, 0x2a), rd16(b, 0x2c))
+    };
+    let mut entries: Vec<Vec<u8>> = (0..n).map(|k| b[phoff + k * size..phoff + (k + 1) * size].to_vec()).collect();
+    let Some(from) = (0..n).find(|&k| phoff + k * size == moved) else { return };
+    let cave = entries.remove(from);
+    let last_load = entries.iter().rposition(|e| u32::from_le_bytes(e[0..4].try_into().unwrap()) == 1);
+    entries.insert(last_load.map_or(entries.len(), |k| k + 1), cave);
+    for (k, e) in entries.iter().enumerate() {
+        b[phoff + k * size..phoff + (k + 1) * size].copy_from_slice(e);
     }
 }
 

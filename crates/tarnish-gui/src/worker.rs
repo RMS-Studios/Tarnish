@@ -38,14 +38,19 @@ pub enum Msg {
     Failed(Failure),
     /// The patches now in effect, after a patch or undo; `changed` is the
     /// address range that changed (decompiles and listings there are stale).
-    Patched { patches: Vec<PatchView>, changed: Option<(u64, u64)> },
+    Patched { patches: Vec<PatchView>, changed: Vec<(u64, u64)>, sections: Vec<SectionInfo> },
     /// Preview for (at, edit): the address and bytes, or why it can't be done.
     PatchPreview { at: String, edit: String, result: Result<PatchPreview, String> },
     Saved(PathBuf),
 }
 
-/// (address, bytes there now, bytes the patch would write)
-pub type PatchPreview = (u64, Vec<u8>, Vec<u8>);
+/// What a patch would do: each (address, bytes there now, bytes to write),
+/// and a note when it goes through the code cave.
+#[derive(Clone)]
+pub struct PatchPreview {
+    pub writes: Vec<(u64, Vec<u8>, Vec<u8>)>,
+    pub note: Option<String>,
+}
 
 #[derive(Clone)]
 pub struct PatchView {
@@ -201,9 +206,9 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Msg>, ctx: eframe::egui::Context) {
                     s.patch(addr, &edit)
                 });
                 match r {
-                    Ok(p) => {
-                        let changed = Some((p.addr, p.addr + p.new.len() as u64));
-                        send(Msg::Patched { patches: patch_views(s), changed });
+                    Ok(ps) => {
+                        let changed = ps.iter().map(|p| (p.addr, p.addr + p.new.len() as u64)).collect();
+                        send(Msg::Patched { patches: patch_views(s), changed, sections: section_infos(s) });
                     }
                     Err(e) => fail(format!("patching {at}"), e),
                 }
@@ -212,17 +217,17 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Msg>, ctx: eframe::egui::Context) {
                 let Some(s) = session.as_mut() else { continue };
                 let result = catch(|| {
                     let addr = s.resolve_address(&at)?;
-                    let new = s.patch_preview(addr, &edit)?;
-                    let old = s.img.read_bytes(addr, new.len()).map(<[u8]>::to_vec).unwrap_or_default();
-                    Ok((addr, old, new))
+                    let plan = s.patch_preview(addr, &edit)?;
+                    let writes = plan.writes.into_iter().rev().map(|(a, new)| (a, s.patched_read(a, new.len()), new)).collect();
+                    Ok(PatchPreview { writes, note: plan.note })
                 })
                 .map_err(|e| format!("{e:#}"));
                 send(Msg::PatchPreview { at, edit, result });
             }
             Cmd::UndoPatch => {
                 let Some(s) = session.as_mut() else { continue };
-                let changed = s.undo_patch().map(|p| (p.addr, p.addr + p.old.len() as u64));
-                send(Msg::Patched { patches: patch_views(s), changed });
+                let changed = s.undo_patch().iter().map(|p| (p.addr, p.addr + p.old.len() as u64)).collect();
+                send(Msg::Patched { patches: patch_views(s), changed, sections: section_infos(s) });
             }
             Cmd::SavePatched(path) => {
                 let Some(s) = session.as_ref() else { continue };
@@ -249,6 +254,14 @@ fn catch<T>(f: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T> {
             Err(anyhow::anyhow!("internal error: {msg}"))
         }
     }
+}
+
+fn section_infos(s: &Session) -> Vec<SectionInfo> {
+    s.img
+        .sections
+        .iter()
+        .map(|sec| SectionInfo { name: sec.name.clone(), addr: sec.addr, len: sec.data.len() as u64, readonly: sec.readonly, exec: sec.exec })
+        .collect()
 }
 
 fn patch_views(s: &Session) -> Vec<PatchView> {
@@ -299,18 +312,7 @@ fn loaded(s: &Session, path: PathBuf) -> Loaded {
                 .collect(),
         })
         .collect();
-    let sections = s
-        .img
-        .sections
-        .iter()
-        .map(|sec| SectionInfo {
-            name: sec.name.clone(),
-            addr: sec.addr,
-            len: sec.data.len() as u64,
-            readonly: sec.readonly,
-            exec: sec.exec,
-        })
-        .collect();
+    let sections = section_infos(s);
     Loaded {
         info: s.info(),
         sections,

@@ -1,7 +1,7 @@
 //! The Tarnish window.
 
 use crate::code::{self, Kind, Span};
-use crate::worker::{self, Cmd, Failure, Listing, Loaded, Msg, PatchView};
+use crate::worker::{self, Cmd, Failure, Listing, Loaded, Msg, PatchPreview, PatchView};
 use eframe::egui::{
     self, Align, Color32, CursorIcon, FontId, Key, Layout, RichText, ScrollArea, Sense, TextEdit, TextStyle, Ui,
 };
@@ -35,16 +35,13 @@ enum Tab {
     Patches,
 }
 
-/// What a patch would do: (address, bytes there now, bytes it would write).
-type Preview = (u64, Vec<u8>, Vec<u8>);
-
 /// The Patch dialog: an address, the change, and what it would write.
 struct PatchDialog {
     at: String,
     edit: String,
     /// (at, edit) of the last preview asked for.
     asked: (String, String),
-    preview: Option<Result<Preview, String>>,
+    preview: Option<Result<PatchPreview, String>>,
     focus: bool,
 }
 
@@ -417,12 +414,15 @@ impl App {
                         self.navigate(Place::Func(addr));
                     }
                 }
-                Msg::Patched { patches, changed } => {
+                Msg::Patched { patches, changed, sections } => {
                     self.busy = None;
                     self.patches = patches;
                     self.saved_to = None;
-                    if changed.is_some() {
-                        self.after_patch(changed);
+                    if let Some(l) = self.loaded.as_mut() {
+                        l.sections = sections;
+                    }
+                    if !changed.is_empty() {
+                        self.after_patch(&changed);
                     }
                 }
                 Msg::PatchPreview { at, edit, result } => {
@@ -449,10 +449,10 @@ impl App {
     }
 
     /// Bytes changed: decompiles and the listing of that section are stale.
-    fn after_patch(&mut self, changed: Option<(u64, u64)>) {
+    fn after_patch(&mut self, changed: &[(u64, u64)]) {
         self.cache.clear();
         self.rendered = None;
-        if let Some((lo, _)) = changed {
+        for &(lo, _) in changed {
             if let Some(i) = self.section_of(lo) {
                 self.listings.remove(&i);
                 self.listing_rows.remove(&i);
@@ -555,7 +555,7 @@ impl App {
             ui.add_space(6.0);
             match &d.preview {
                 None if d.edit.trim().is_empty() => {
-                    ui.label(RichText::new("Hex bytes, x86 instructions (separate several with ;), or a quick change above.").small().weak());
+                    ui.label(RichText::new("Hex bytes, x86 instructions (separate several with ;), or a quick change above. Code longer than the instruction here runs from a code cave; \"insert: CODE\" runs CODE before it and keeps it.").small().weak());
                 }
                 None => {
                     ui.horizontal(|ui| {
@@ -563,18 +563,27 @@ impl App {
                         ui.label(RichText::new("Working out the bytes…").small().weak());
                     });
                 }
-                Some(Ok((addr, old, new))) => {
+                Some(Ok(p)) => {
                     egui::Grid::new("patch-preview").num_columns(2).spacing([10.0, 2.0]).show(ui, |ui| {
-                        ui.label(RichText::new("At").weak());
-                        ui.monospace(format!("{addr:#x}  ({} bytes)", new.len()));
-                        ui.end_row();
-                        ui.label(RichText::new("Before").weak());
-                        ui.label(RichText::new(hex_bytes(old)).monospace().color(Color32::from_gray(140)));
-                        ui.end_row();
-                        ui.label(RichText::new("After").weak());
-                        ui.label(RichText::new(hex_bytes(new)).monospace().color(ACCENT));
-                        ui.end_row();
+                        for (k, (addr, old, new)) in p.writes.iter().enumerate() {
+                            let cave = p.note.is_some() && k == 1;
+                            ui.label(RichText::new(if cave { "Cave" } else { "At" }).weak());
+                            ui.monospace(format!("{addr:#x}  ({} bytes)", new.len()));
+                            ui.end_row();
+                            if !cave {
+                                ui.label(RichText::new("Before").weak());
+                                ui.label(RichText::new(hex_bytes(old)).monospace().color(Color32::from_gray(140)));
+                                ui.end_row();
+                            }
+                            ui.label(RichText::new(if cave { "Code" } else { "After" }).weak());
+                            ui.label(RichText::new(hex_bytes(new)).monospace().color(ACCENT));
+                            ui.end_row();
+                        }
                     });
+                    if let Some(n) = &p.note {
+                        ui.add_space(4.0);
+                        ui.add(egui::Label::new(RichText::new(n).small().color(Color32::from_rgb(230, 190, 110))).wrap());
+                    }
                 }
                 Some(Err(e)) => {
                     ui.add(egui::Label::new(RichText::new(e).color(ERROR)).wrap());

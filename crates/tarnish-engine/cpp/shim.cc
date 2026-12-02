@@ -171,12 +171,15 @@ void tarnish_destroy(void *p) {
 
 void tarnish_add_section(void *p, uint64_t addr, const uint8_t *data, size_t len, int readonly) {
   Ctx *ctx = (Ctx *)p;
-  if (ctx->arch != nullptr) return;
+  // After init the architecture owns the image; a section added then (a
+  // patch's code cave) goes straight into it.
+  TarnishLoadImage *img = ctx->arch != nullptr ? (TarnishLoadImage *)ctx->arch->loader : ctx->image;
+  if (img == nullptr) return;
   Section s;
   s.addr = addr;
   s.data.assign(data, data + len);
   s.readonly = readonly != 0;
-  ctx->image->sections.push_back(std::move(s));
+  img->sections.push_back(std::move(s));
 }
 
 // Records where a function ends, so jump tables read past their real end

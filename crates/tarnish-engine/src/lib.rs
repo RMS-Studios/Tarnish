@@ -36,9 +36,9 @@ impl Decompiler {
         Self { ctx: unsafe { tarnish_create() }, ready: false }
     }
 
-    /// Map bytes at a virtual address. Call before [`Decompiler::init`].
+    /// Map bytes at a virtual address. Normally before [`Decompiler::init`];
+    /// a section added later (a patch's code cave) is mapped too.
     pub fn add_section(&mut self, addr: u64, data: &[u8], readonly: bool) {
-        assert!(!self.ready, "add sections before init");
         unsafe { tarnish_add_section(self.ctx, addr, data.as_ptr(), data.len(), readonly as c_int) }
     }
 

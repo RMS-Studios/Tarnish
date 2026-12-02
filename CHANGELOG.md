@@ -15,6 +15,8 @@ under a heading for that release (`## Tarnish <hash> (<date>)`) and leave
 - Patches apply at once: the decompile and listing show the patched code (the engine now takes byte changes in place and forgets the instructions it had parsed).
 - A change can be hex bytes, instructions (`mov eax, 1; ret`, `jmp`/`jcc`/`call` to an address, `push`/`pop`, `xor`/`add`/`sub`/`cmp`/`test`/`mov` on registers) or a shortcut (`nop`, `flip`, `always`, `never`, `ret N`). Short changes are padded with `nop`s to the end of the instruction they cut into; the PE checksum is updated when the file has one.
 - `tarnish patch <file> -e ADDRESS=CHANGE... [-o out] [--show fn] [--dry-run]` does the same from the command line.
+- Code longer than what it replaces goes in a code cave: a new executable section (`.tarnish`) on Windows, or the `PT_NOTE` segment turned into a loadable one on Linux. The patched spot becomes `jmp cave`; the cave runs the new code, then the original instructions the jump covered (re-encoded, so relative jumps and RIP-relative operands still reach the same places), then jumps back. `insert: CODE` adds code before an instruction and keeps it. The cave shows in Sections and the decompile follows it. Undo takes back the whole edit.
+- CI patches the Rust sample through the cave on Windows and Linux and runs it.
 
 ### Fixes
 - `&dyn Trait` arguments LLVM split into the data pointer plus the methods the function calls (`shout(s, vtable.volume, vtable.louder, n)`) read as the source again: `fn shout(param_1: &dyn Speaker, param_4: u32)` with `param_1.louder(param_4) + param_1.volume()`. The vtable slots come from the first call site.

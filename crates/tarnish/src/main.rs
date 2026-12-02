@@ -57,6 +57,9 @@ enum Cmd {
     /// name+0x10. CHANGE is hex bytes ("90 90"), instructions ("mov eax, 1;
     /// ret"), or a shortcut on the instruction there: nop, flip (je <-> jne),
     /// always / never (a conditional jump), "ret N" (return N at once).
+    /// Instructions longer than the one they replace run from a code cave (a
+    /// section added to the file); "insert: CODE" runs CODE before the
+    /// instruction there and keeps it.
     #[command(after_help = "Examples:
   tarnish patch app.exe -e 0x140001234=nop
   tarnish patch app.exe -e \"check_license=ret 1\" -o app.cracked.exe
@@ -190,8 +193,14 @@ fn patch(file: PathBuf, edits: &[String], out: Option<PathBuf>, show: Option<Str
     for e in edits {
         let (a, change) = e.split_once('=').ok_or_else(|| anyhow::anyhow!("`{e}`: write ADDRESS=CHANGE"))?;
         let addr = s.resolve_address(a)?;
-        let p = s.patch(addr, change).map_err(|err| err.context(format!("patching {a}")))?;
-        println!("{:#x}  {}  ->  {}   ({})", p.addr, hex(&p.old), hex(&p.new), p.what);
+        let note = s.patch_preview(addr, change).ok().and_then(|p| p.note);
+        let ps = s.patch(addr, change).map_err(|err| err.context(format!("patching {a}")))?;
+        for p in ps.iter().rev() {
+            println!("{:#x}  {}  ->  {}   ({})", p.addr, hex(&p.old), hex(&p.new), p.what);
+        }
+        if let Some(n) = note {
+            println!("    {n}");
+        }
     }
     if let Some(f) = show {
         let addr = s.resolve_address(&f)?;

@@ -235,22 +235,52 @@ impl Session {
     /// like `nop` / `flip`; see [`crate::patch`]). The change shows in
     /// later decompiles and listings at once; [`Session::save_patched`]
     /// writes the patched file.
-    pub fn patch(&mut self, addr: u64, edit: &str) -> Result<crate::patch::Patch> {
-        let p = self.patcher()?.apply(addr, edit)?.clone();
-        self.write_mapped(p.addr, &p.new);
-        Ok(p)
+    pub fn patch(&mut self, addr: u64, edit: &str) -> Result<Vec<crate::patch::Patch>> {
+        let ps = self.patcher()?.apply(addr, edit)?;
+        self.map_cave();
+        for p in &ps {
+            self.write_mapped(p.addr, &p.new);
+        }
+        Ok(ps)
     }
 
-    /// The bytes `edit` would write at `addr`, without writing them.
-    pub fn patch_preview(&mut self, addr: u64, edit: &str) -> Result<Vec<u8>> {
-        self.patcher()?.assemble_at(addr, edit)
+    /// What `edit` would write at `addr`, without writing it.
+    pub fn patch_preview(&mut self, addr: u64, edit: &str) -> Result<crate::patch::Plan> {
+        self.patcher()?.plan(addr, edit)
     }
 
-    /// Takes back the latest patch.
-    pub fn undo_patch(&mut self) -> Option<crate::patch::Patch> {
-        let p = self.patcher.as_mut()?.undo()?;
-        self.write_mapped(p.addr, &p.old);
-        Some(p)
+    /// Current bytes at `addr` as the patcher sees them (the code cave
+    /// included), for showing what a patch replaces.
+    pub fn patched_read(&mut self, addr: u64, len: usize) -> Vec<u8> {
+        if let Ok(b) = self.patcher().and_then(|p| p.read(addr, len).map(<[u8]>::to_vec)) {
+            return b;
+        }
+        if self.patcher.as_ref().is_some_and(|p| p.cave.is_none()) {
+            return vec![0xcc; len]; // the cave-to-be
+        }
+        vec![]
+    }
+
+    /// Takes back the latest edit (every change it made).
+    pub fn undo_patch(&mut self) -> Vec<crate::patch::Patch> {
+        let Some(p) = self.patcher.as_mut() else { return vec![] };
+        let ps = p.undo();
+        for p in &ps {
+            self.write_mapped(p.addr, &p.old);
+        }
+        ps
+    }
+
+    /// Once an edit made the code cave, map it like any other section so the
+    /// listing and decompiler see the code there.
+    fn map_cave(&mut self) {
+        let Some(c) = self.patcher.as_ref().and_then(|p| p.cave.as_ref()) else { return };
+        if self.img.sections.iter().any(|s| s.addr == c.addr) {
+            return;
+        }
+        let (addr, data) = (c.addr, c.data.clone());
+        self.d.add_section(addr, &data, false);
+        self.img.sections.push(crate::loader::Section { name: crate::patch::CAVE_NAME.into(), addr, data, readonly: false, exec: true });
     }
 
     /// Patches made so far, oldest first.

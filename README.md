@@ -142,6 +142,13 @@ Open a binary with **Open…** (Ctrl+O) or drop it on the window.
   so the decompile and listing show the patched code; the **Patches** tab
   lists them, Ctrl+Z undoes the last, and **Save patched…** (Ctrl+S) writes
   a copy (`name.patched.exe`). The original file is never changed.
+- **Longer code**: instructions longer than the one they replace go in a
+  *code cave*, a new executable section Tarnish adds to the file (`.tarnish`
+  on Windows; on Linux the `PT_NOTE` segment becomes a loadable one). The
+  patched spot jumps there; the cave runs your code, then the original
+  instructions the jump covered (re-encoded so their jumps and RIP-relative
+  addresses still work), then jumps back. `insert: CODE` runs CODE before
+  the instruction and keeps it. The preview says when a patch uses the cave.
 
 The engine runs on its own thread and stays loaded, so moving between
 functions is quick and the window never blocks.
@@ -161,7 +168,9 @@ tarnish patch     <file> -e ADDRESS=CHANGE... [-o out] [--show fn] [--dry-run]
 `name+0x10`. CHANGE is hex bytes (`90 90`), instructions (`mov eax, 1; ret`,
 `jmp 0x140001234`, `je`/`jne`/... , `call`, `push`, `pop`, `xor`/`add`/
 `sub`/`cmp`/`test`/`mov` on registers), or a shortcut for the instruction
-already there: `nop`, `flip`, `always`, `never`, `ret N`. A change shorter
+already there: `nop`, `flip`, `always`, `never`, `ret N`. Instructions longer
+than the one they replace run from a code cave added to the file, and
+`insert: CODE` runs CODE before the instruction there. A change shorter
 than the instructions it covers is padded with `nop`s, the PE checksum is
 updated when the file has one, and the patched copy is saved next to the
 original unless `-o` says where:
@@ -169,6 +178,7 @@ original unless `-o` says where:
 ```powershell
 tarnish patch app.exe -e "check_license=ret 1" -o app.cracked.exe
 tarnish patch app.exe -e "main+0x1c=flip" --show main --dry-run
+tarnish patch app.exe -e "check_license=insert: mov ecx, 1" -o app.patched.exe
 ```
 
 Global flags: `--no-pdb` treats a binary as stripped even if its PDB exists;
@@ -309,8 +319,10 @@ align)` / `dealloc(..)`, and printing reads `print!(...)`.
   `&dyn` argument LLVM split into separate method arguments is put back
   from its first call site.
 - Patching assembles a small set of x86 instructions; anything else goes in
-  as hex bytes. Patches change bytes in place: there's no room to grow a
-  function.
+  as hex bytes. A code cave needs room for one more section header (PE) or a
+  `PT_NOTE` segment (ELF); a signed PE loses its signature. The jump into
+  the cave takes 5 bytes, so it's refused where another jump lands inside
+  them.
 - `dyn` calls are rewritten for the two shapes seen so far.
 - The lens is text-based; it only rewrites shapes it fully recognises.
 - Go without DWARF: result types are only known for the standard library

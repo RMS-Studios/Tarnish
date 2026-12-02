@@ -40,3 +40,17 @@ jobs:
           exe=target/release/rusty
           [ -f "$exe.exe" ] && exe="$exe.exe"
           cargo run -q -p tarnish -- decompile "$exe" first_even
+
+      # Patching end to end: code longer than what it replaces (through the
+      # code cave), an inserted instruction, then run the patched program.
+      - name: Patch the sample and run it
+        shell: bash
+        run: |
+          exe=target/release/rusty
+          out=target/rusty-patched
+          if [ -f "$exe.exe" ]; then exe="$exe.exe"; out="$out.exe"; fi
+          cargo run -q -p tarnish -- patch "$exe" -e "rusty::per_item=mov eax, 99; ret" -e "rusty::checksum=insert: nop" -o "$out"
+          chmod +x "$out"
+          "$out" | tee run.txt
+          grep -q "per item: 99" run.txt
+          grep -q "checksum: " run.txt
